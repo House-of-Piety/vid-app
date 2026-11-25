@@ -2,8 +2,8 @@
 
 ## What's live
 
-- https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `162201c`). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
-- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `162201c` (captions fix, VR remote, default phone). Video-control may be a docs-only commit ahead.
+- https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `b5b7dcf`). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
+- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Video-control may be a docs-only commit ahead.
 
 ## Done and verified this session (desktop Chrome / browser pane)
 
