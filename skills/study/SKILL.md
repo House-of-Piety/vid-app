@@ -21,7 +21,7 @@ The text, notes or PDF the user attached or pasted. If there is none, ask for it
 
 Ask with AskUserQuestion, exactly this question text:
 
-**"Quieres utilizar los defectos?"**
+**"¿Quieres usar los valores por defecto?"**
 
 - **Sí (Recommended)** — use the defaults below, ask nothing else.
 - **No** — ask Kokoromake's questions 1–8 (two AskUserQuestion calls, as in kokoromake section 2), then quizmake's 4 questions (one call).

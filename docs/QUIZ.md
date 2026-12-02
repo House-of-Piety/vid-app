@@ -231,7 +231,7 @@ Per-file toggles in the player's ⋯ menu: **Quiz: Off / End of chapter / Checkp
 
 Written: [`skills/quizmake/SKILL.md`](../skills/quizmake/SKILL.md). Input = the source given to Kokoromake (text, notes, PDF, `script.txt`) and/or `<name>.captions.vtt`; it reads `<name>.chapters.vtt` + `.captions.vtt` to anchor every item (chapter index, `source` = caption cues where the fact is said, `checkpoint` after it) and writes `<name>.quiz.json` next to the media. Making the file needs Claude; using it is fully offline.
 
-[`skills/study/SKILL.md`](../skills/study/SKILL.md) runs Kokoromake and quizmake as one job (first question: "Quieres utilizar los defectos?"; defaults: Spanish, female voice, one video with chapters, separate subtitles, checkpoints).
+[`skills/study/SKILL.md`](../skills/study/SKILL.md) runs Kokoromake and quizmake as one job (first question: "¿Quieres usar los valores por defecto?"; defaults: Spanish, female voice, one video with chapters, separate subtitles, checkpoints).
 
 ---
 
