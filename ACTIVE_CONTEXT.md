@@ -42,4 +42,5 @@
 
 ## Open questions for User
 
-- None blocking. Waiting on iPhone test results.
+- Waiting on iPhone test results.
+- Quiz system: 8 open questions at the end of [docs/QUIZ.md](docs/QUIZ.md) (design written 2026-12-03, no app code yet).

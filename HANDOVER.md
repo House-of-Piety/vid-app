@@ -35,7 +35,7 @@
 
 ## Pending decisions
 
-- None open.
+- Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Build phases 1–4 and 6 pending; quizmake/study skills drafted in `skills/` (2026-12-03).
 
 ## Risks
 

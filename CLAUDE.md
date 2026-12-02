@@ -98,6 +98,8 @@ The `src/vr` folder can be copied into another project: it needs only React (for
 - **Viewer profile protobuf**: field numbers 1 vendor, 2 model, 3 screen_to_lens, 4 inter_lens, 5 FOV (packed floats), 6 tray_to_lens, 7 distortion (packed floats), 10 has_magnet, 11 vertical_alignment, 12 primary_button; unknown fields (incl. fixed64) skipped. The View-Master test vector has `has_magnet = false` (field 10 = 0).
 - `g.co/cardboard` → built-in Cardboard v1 profile (Cardboard SDK values: 42 mm, 60 mm, 40°, k = 0.441, 0.156). Other short links get instructions (they can't be resolved offline / through CORS).
 
+- **Quiz system (2026-12-03, design only)**: `docs/QUIZ.md`. Sidecar `<name>.quiz.json` (versioned, progress keyed by the quiz's own `id` + item id), Leitner 5 boxes, hand-written expression evaluator (no `eval`), in-video modes Off / End of chapter / Checkpoints + Must answer / Can skip. Skills that make the files: `skills/quizmake/`, `skills/study/` (copies installed in User's personal `~/.claude/skills/`).
+
 ## Browser-support findings (checked November 2026)
 
 - **OPFS writes on Safari/WebKit**: `FileSystemFileHandle.createWritable()` / `FileSystemWritableFileStream` first shipped in **Safari 26** (WebKit bugs 254726, 283841, 284735; MDN BCD lists Safari 26). Older Safari (15.2+) only allows OPFS writes through `createSyncAccessHandle()` **in a worker**. Chrome/Edge support `createWritable()` on the main thread.
