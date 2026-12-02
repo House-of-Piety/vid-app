@@ -1,6 +1,6 @@
 ---
 name: "quizmake"
-description: "Make a quiz file (<name>.quiz.json) for Chapter Player from a Kokoromake job: flashcards, multiple choice / true-false and material-science calculation templates, each anchored to the chapter and second of the narration that teaches it. Use when the user says quizmake, or asks for flashcards, a quiz or practice questions for a Kokoromake audio/video."
+description: "Make a quiz file (a .quiz.json next to the media) for Chapter Player from a Kokoromake job: flashcards, multiple choice / true-false and material-science calculation templates, each anchored to the chapter and second of the narration that teaches it. Use when the user says quizmake, or asks for flashcards, a quiz or practice questions for a Kokoromake audio/video."
 ---
 
 # quizmake
