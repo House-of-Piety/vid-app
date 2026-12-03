@@ -75,6 +75,10 @@ That runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml) in vid-ap
 
 Pages setup (already done): vid-app is public, **Settings → Pages → Source** is **GitHub Actions**, and the org allows Pages creation. The Vite `base` is `/vid-app/` (see [vite.config.ts](vite.config.ts)); change it if the deploy repository is renamed.
 
+## Quizzes
+
+A `<name>.quiz.json` next to the media adds flashcards and multiple-choice questions tied to chapters: a Study screen and optional questions during playback. Design and status: [docs/QUIZ.md](docs/QUIZ.md). The files are made by the Claude skills in [skills/quizmake/](skills/quizmake/SKILL.md) and [skills/study/](skills/study/SKILL.md).
+
 ## Testing on iPhone
 
 See [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md).

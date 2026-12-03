@@ -2,11 +2,16 @@
 
 ## Last session
 
-2026-11-23 — Built Chapter Player from scratch: an offline-first PWA (Vite + React + TypeScript) that plays local audio/video with chapters, resumes reliably, keeps files in app storage, supports lock-screen/headphone chapter controls, and has a Cardboard VR mode that reads the viewer's QR code profile and does its own lens-distortion pass. Deployed to GitHub Pages from `House-of-Piety/vid-app`; development and docs live in `House-of-Piety/Video-control`. Checked vid-app for personal information (none found). Not yet tested on an iPhone.
+2026-12-03 — Quiz system designed ([docs/QUIZ.md](docs/QUIZ.md)), `quizmake` / `study` skills written, and quiz phases 1, 2 and 4 built (not deployed yet; live site still `b5b7dcf`). Four commits that day had a personal author e-mail; Video-control's history was rewritten (author/committer → GitHub no-reply) and force-pushed, so any other clone must `git fetch && git reset --hard origin/main`. 2026-11-24: centred app-drawn captions, phone speed panel, pinch zoom — deployed.
+
+Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA (Vite + React + TypeScript) that plays local audio/video with chapters, resumes reliably, keeps files in app storage, supports lock-screen/headphone chapter controls, and has a Cardboard VR mode that reads the viewer's QR code profile and does its own lens-distortion pass. Deployed to GitHub Pages from `House-of-Piety/vid-app`; development and docs live in `House-of-Piety/Video-control`. Checked vid-app for personal information (none found). Not yet tested on an iPhone.
 
 ## What changed
 
+- 2026-12-03 — Rewrote author e-mail on the day's first four commits to the no-reply address (force-push to `origin` only; `pages` untouched).
+- 2026-12-03 — Quiz design + `skills/quizmake/`, `skills/study/`.
 - 2026-12-03 — Quiz phases 1, 2, 4: `.quiz.json` sidecar, Study screen (random / due / all / mistakes rounds, Leitner), questions during playback with rewind to explanation, Help section.
+- 2026-11-24 — Captions drawn by the app and centred on the picture; speed popover on phones; pinch zoom/pan (`lib/zoom.ts`). vid-app redeployed at `b5b7dcf`.
 - 2026-11-23 — Scaffold, theme, chapter parsers (VTT, chpl, QuickTime chapter track, ID3) + ffmpeg fixtures and tests.
 - 2026-11-23 — Player, chapters panel, resume (IndexedDB + localStorage mirror), library (Open folder / files / drag-drop), Keep in app (OPFS → worker → IndexedDB), Media Session, captions, PWA shell, original icon, Help screen.
 - 2026-11-23 — VR core: viewer-profile protobuf decoder/encoder, QR import/export, iPhone screen table, distortion maths + tests.
@@ -20,12 +25,15 @@
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
 - [ ] Quiz phase 3 (calculations + number pad) and phase 6 (VR answering) — docs/QUIZ.md §7.
 - [ ] Redeploy with `git push pages main` once User OKs it (quiz isn't live until then).
-
+- [ ] Answer the remaining quiz open questions (docs/QUIZ.md §8).
 - [ ] Run [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone (User).
 - [ ] Fix issues found by the iPhone test, then redeploy with `git push pages main` (ask User first).
 - [ ] Confirm the live site cold-starts with the network off (Edge, installed as an app).
 - [ ] Try "Open folder" in Edge with a real Kokoromake output folder, including the reopen-permission flow after restarting.
 - [ ] Optional: update GitHub Actions versions when Node-24 releases are out.
+- [x] Quiz phases 1, 2, 4 (2026-12-03).
+- [x] Author e-mail fixed in history (2026-12-03).
+- [x] Captions centred, speed panel, pinch zoom; redeployed (2026-11-24).
 - [x] Deploy to GitHub Pages (2026-11-23).
 - [x] Check vid-app for personal information (2026-11-23).
 
@@ -37,6 +45,7 @@
 - [ ] iPhone: MP4 with embedded subtitles + `.captions.vtt` shows each line once.
 - [ ] VR Box remote on iPhone (game mode vs iOS/music mode) and on Windows.
 - [ ] VR frame rate on iPhone 13 Pro (target 60 fps).
+- [ ] iPhone: pinch zoom/pan (no page zoom, no accidental play/pause); captions follow the zoomed picture.
 
 ## Pending decisions
 

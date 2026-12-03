@@ -1,11 +1,11 @@
-# Active context — 2026-11-23
+# Active context — 2026-12-03
 
 ## What's live
 
 - https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `b5b7dcf`). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
-- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Video-control may be a docs-only commit ahead.
+- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Video-control is ahead with the quiz (phases 1, 2, 4) — **not live** until User OKs `git push pages main`.
 
-## Done and verified this session (desktop Chrome / browser pane)
+## Done and verified (desktop Chrome / browser pane, 2026-11-23 – 12-03)
 
 - Chapter parsers (sidecar VTT, Nero chpl, QuickTime chapter track, ID3 CHAP) — 53 unit tests pass locally and in GitHub Actions.
 - Player: chapters panel, keyboard chapter jumps, captions line, video playback.
@@ -16,6 +16,8 @@
 - Audit of vid-app for personal information: none found (files, full history, media tags, PNG metadata, live HTML).
 
 - Captions: only one text track shows (sidecar preferred, else embedded), checked in Chrome with a simulated embedded track.
+- Captions drawn by the app, centred on the picture; speed popover fits on phones; pinch zoom/pan on video (2026-11-24, deployed).
+- Quiz phases 1, 2, 4 (2026-12-03): `.quiz.json` sidecar + IndexedDB cache, Study screen (random / due / all / mistakes, Leitner), questions during playback. `npm test`: 77 tests in 6 files pass (2026-12-03).
 - VR remote: simulated gamepad in Chrome — buttons, stick, chapter jumps, play/pause, HUD navigation to Exit VR. Default phone = iPhone 13 Pro on a fresh install.
 
 ## Not verified (to check)
@@ -24,6 +26,7 @@
 - Live site with the network actually off (only the local preview was tested offline).
 - "Open folder" on Edge with a real folder (the persisted-handle reopen flow wasn't clicked through).
 - A real VR Box remote (only a simulated gamepad was used); real embedded-subtitle MP4 on iPhone.
+- Quiz on a real iPhone (file picking with `.quiz.json`, overlay, Keep in app with a quiz).
 - Lens correctness through real Cardboard lenses (only the maths is tested).
 
 ## Known limits
@@ -34,13 +37,19 @@
 - GitHub Actions warns that `actions/*@v4/v5` run on Node 20 (deprecated, forced to Node 24). Harmless for now.
 - `npm audit`: moderate issues in a build-time dependency of vite-plugin-pwa (not shipped).
 
+## Half-done
+
+- Quiz: phase 3 (calculation items + number pad; `calc` items are skipped with a warning for now), phase 6 (VR answering), `pendingQuizItem` on resume, Home due-count badge. See [docs/QUIZ.md](docs/QUIZ.md).
+
 ## Next steps, in order
 
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
-2. Fix whatever the iPhone test finds; then `git push` (Video-control) and, with User's OK, `git push pages main` to redeploy.
-3. Optional: bump GitHub Actions to Node-24 versions when available.
+2. With User's OK, `git push pages main` to put the quiz live (history is clean: all commits use the no-reply address since 2026-12-03).
+3. Fix whatever the iPhone test finds; redeploy the same way.
+4. Quiz phase 3, then phase 6.
+5. Optional: bump GitHub Actions to Node-24 versions when available.
 
 ## Open questions for User
 
 - Waiting on iPhone test results.
-- Quiz system: 8 open questions at the end of [docs/QUIZ.md](docs/QUIZ.md) (design written 2026-12-03, no app code yet).
+- Quiz: remaining open questions in [docs/QUIZ.md](docs/QUIZ.md) section 8.
