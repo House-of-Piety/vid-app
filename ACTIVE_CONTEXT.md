@@ -3,7 +3,7 @@
 ## What's live
 
 - https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `b5b7dcf`). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
-- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03). Study zips deployed at `6f24348`; background play for video (PiP + audio hand-off) deployed after it for User's iPhone test.
+- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03). Study zips deployed at `6f24348`; background play for video (PiP + audio hand-off) deployed at `809f516` for User's iPhone test. From 2026-12-03 every `git push` also deploys (origin has a second push URL for vid-app; see CLAUDE.md).
 
 ## Done and verified (desktop Chrome / browser pane, 2026-11-23 – 12-03)
 
@@ -47,7 +47,7 @@
 
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
 2. User tests on the iPhone: study .zip, and leaving the app during a video (sound continues, PiP).
-3. Fix whatever the iPhone test finds; redeploy the same way.
+3. Fix whatever the iPhone test finds; `git push` (deploys automatically).
 4. Quiz phase 3 (calculations) when User wants it.
 5. Optional: bump GitHub Actions to Node-24 versions when available.
 

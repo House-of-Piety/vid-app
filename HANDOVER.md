@@ -8,6 +8,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-03 — Auto-deploy: `origin` pushes to both Video-control and vid-app; local pre-push hook blocks non-no-reply e-mails and local user paths. Background-play fix deployed (`809f516`).
 - 2026-12-03 — Video keeps playing when you leave the app: PiP button (mini player), auto-PiP on Chrome, hidden-`<audio>` hand-off for the sound on iPhone. Zip feature deployed (`6f24348`).
 - 2026-12-03 — Study .zip packs: open a zip in place (`lib/zip.ts`, `lib/zipMedia.ts`), Save as zip button, Help text, `tests/zip.test.ts`; study skill makes `<name>.zip` (ZIP_STORED).
 - 2026-12-03 — Quiz deployed to vid-app (`ff0ee39`).
@@ -29,10 +30,10 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
 - [x] Zip feature deployed to vid-app at `6f24348` (2026-12-03).
 - [ ] Update the installed `study` skill/plugin from `skills/study/SKILL.md` (it now writes `<name>.zip`).
-- [ ] Redeploy with `git push pages main` once User OKs it (quiz isn't live until then).
+- [x] Background-play fix deployed at `809f516`; pushes now deploy automatically (2026-12-03).
 - [ ] Answer the remaining quiz open questions (docs/QUIZ.md §8).
 - [ ] Run [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone (User).
-- [ ] Fix issues found by the iPhone test, then redeploy with `git push pages main` (ask User first).
+- [ ] Fix issues found by the iPhone test, then `git push` (deploys automatically).
 - [ ] Confirm the live site cold-starts with the network off (Edge, installed as an app).
 - [ ] Try "Open folder" in Edge with a real Kokoromake output folder, including the reopen-permission flow after restarting.
 - [ ] Optional: update GitHub Actions versions when Node-24 releases are out.
@@ -64,7 +65,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 - Wake Lock doesn't work in home-screen web apps before iOS 18.4 — the screen may dim in VR on older iOS.
 - Files not kept in app can't be reopened automatically on iPhone (platform limit); the app asks to pick them again.
-- Pushing to `pages` publishes publicly; keep personal information out of commits and docs.
+- Every `git push` of `main` publishes publicly (auto-deploy); keep personal information out of commits and docs.
 
 ## Who to contact
 

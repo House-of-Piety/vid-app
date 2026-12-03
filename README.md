@@ -65,7 +65,7 @@ The same `main` branch lives in two repositories:
 | `origin` | [House-of-Piety/Video-control](https://github.com/House-of-Piety/Video-control) (private) | Development and handover docs. The deploy workflow is skipped here. |
 | `pages` | [House-of-Piety/vid-app](https://github.com/House-of-Piety/vid-app) (public) | Hosts the live site. |
 
-To publish, push `main` to the `pages` remote:
+On User's PC `origin` has a second push URL for vid-app, so `git push` publishes too (auto-deploy). In another clone, publish by pushing `main` to the `pages` remote:
 
 ```powershell
 git push pages main
