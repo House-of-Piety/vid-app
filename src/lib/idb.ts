@@ -1,9 +1,9 @@
 /** Tiny promise wrapper around IndexedDB (no library). */
 
-export type StoreName = 'resume' | 'kv' | 'imports' | 'importBlobs';
+export type StoreName = 'resume' | 'kv' | 'imports' | 'importBlobs' | 'quizzes' | 'quizProgress';
 
 const DB_NAME = 'chapter-player';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -17,6 +17,9 @@ export function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
       if (!db.objectStoreNames.contains('imports')) db.createObjectStore('imports', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('importBlobs')) db.createObjectStore('importBlobs');
+      // v2: quiz cache (keyPath = quiz id) and per-item Leitner progress (keyPath = `${quizId}|${itemId}`)
+      if (!db.objectStoreNames.contains('quizzes')) db.createObjectStore('quizzes', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('quizProgress')) db.createObjectStore('quizProgress', { keyPath: 'key' });
     };
     req.onsuccess = () => {
       const db = req.result;
