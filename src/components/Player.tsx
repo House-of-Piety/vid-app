@@ -40,6 +40,16 @@ const HIDE_AFTER_MS = 3000;
 const clampRate = (r: number) => Math.round(Math.min(3, Math.max(0.5, r)) * 10) / 10;
 
 type MediaEl = HTMLVideoElement;
+type PipVideo = HTMLVideoElement & {
+  webkitSupportsPresentationMode?: (m: string) => boolean;
+  webkitSetPresentationMode?: (m: 'inline' | 'picture-in-picture' | 'fullscreen') => void;
+  webkitPresentationMode?: string;
+};
+const inPip = (v: HTMLVideoElement | null) =>
+  !!v && (document.pictureInPictureElement === v || (v as PipVideo).webkitPresentationMode === 'picture-in-picture');
+const pipSupported = () =>
+  typeof document !== 'undefined' &&
+  (!!document.pictureInPictureEnabled || typeof (HTMLVideoElement.prototype as PipVideo).webkitSetPresentationMode === 'function');
 
 /** Reset a cue's geometry to the movie default (bottom line, centred, full width). */
 function centreCue(c: TextTrackCue) {
@@ -61,6 +71,15 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const ios = useMemo(isIOS, []);
   const isVideo = item.kind === 'video';
   const mediaRef = useRef<MediaEl>(null);
+  // Background play for video (see CLAUDE.md "Leaving the app during video"): the real <video>, a hidden <audio>
+  // on the same file that takes over while the app is in the background, and whether it is active. While it is,
+  // mediaRef points at the <audio>, so every control (lock screen, chapters, saving) drives it.
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const bgAudioRef = useRef<HTMLAudioElement>(null);
+  const bgActiveRef = useRef(false);
+  const handingOffRef = useRef(false);
+  const userPauseAtRef = useRef(0);
+  const [pip, setPip] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const [url, setUrl] = useState<string>();
@@ -218,6 +237,9 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       window.removeEventListener('pagehide', save);
       save(); // leaving the player
       lastElRef.current?.pause(); // a detached media element would otherwise keep playing
+      videoElRef.current?.pause();
+      bgAudioRef.current?.pause();
+      if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => undefined);
     };
   }, [save]);
 
@@ -225,6 +247,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const onLoadedMetadata = async () => {
     const el = mediaRef.current!;
     lastElRef.current = el;
+    if (isVideo) videoElRef.current = el;
     const file = fileRef.current;
     const d = el.duration;
     setDuration(d);
@@ -327,7 +350,10 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     const el = mediaRef.current;
     if (!el) return;
     if (el.paused) void el.play().catch(() => undefined);
-    else el.pause();
+    else {
+      userPauseAtRef.current = Date.now();
+      el.pause();
+    }
   }, []);
   const prevChapter = useCallback(() => {
     const el = mediaRef.current;
@@ -487,6 +513,151 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     }
   }, [title]);
 
+  // ---------- leaving the app during video: picture in picture, else keep the sound going ----------
+  const togglePip = useCallback(async () => {
+    const v = (videoElRef.current ?? mediaRef.current) as PipVideo | null;
+    if (!v) return;
+    try {
+      if (inPip(v)) {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else v.webkitSetPresentationMode?.('inline');
+      } else if (document.pictureInPictureEnabled && v.requestPictureInPicture) await v.requestPictureInPicture();
+      else v.webkitSetPresentationMode?.('picture-in-picture');
+    } catch {
+      /* refused (no video frame yet, or not allowed) */
+    }
+  }, []);
+
+  /** Hand playback to the hidden <audio> (same file, same position). Returns true if it took over. */
+  const toBackgroundAudio = useCallback(() => {
+    const v = videoElRef.current;
+    const a = bgAudioRef.current;
+    if (!v || !a || bgActiveRef.current || inPip(v) || nativeFsRef.current || v.ended) return false;
+    a.currentTime = v.currentTime;
+    a.playbackRate = v.playbackRate;
+    a.defaultPlaybackRate = v.playbackRate;
+    a.muted = v.muted;
+    if (!ios) a.volume = v.volume;
+    bgActiveRef.current = true;
+    mediaRef.current = a as unknown as MediaEl;
+    lastElRef.current = a;
+    const started = a.play();
+    handingOffRef.current = true;
+    if (!v.paused) v.pause();
+    handingOffRef.current = false;
+    started.catch(() => {
+      // Not allowed to start: stay on the (paused) video.
+      bgActiveRef.current = false;
+      mediaRef.current = v;
+      lastElRef.current = v;
+      setPlaying(false);
+    });
+    return true;
+  }, [ios]);
+
+  /** Back in the app: continue on the video from where the audio got to. */
+  const fromBackgroundAudio = useCallback(() => {
+    const v = videoElRef.current;
+    const a = bgAudioRef.current;
+    if (!bgActiveRef.current || !v || !a) return;
+    const wasPlaying = !a.paused;
+    handingOffRef.current = true;
+    a.pause();
+    handingOffRef.current = false;
+    bgActiveRef.current = false;
+    mediaRef.current = v;
+    lastElRef.current = v;
+    v.playbackRate = a.playbackRate;
+    v.currentTime = a.currentTime;
+    setTime(a.currentTime);
+    if (wasPlaying) void v.play().catch(() => setPlaying(false));
+    else setPlaying(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isVideo) return;
+    const onVis = () => {
+      const v = videoElRef.current;
+      if (document.visibilityState === 'hidden') {
+        // iPhone pauses an inline <video> when the app goes to the background; switch first.
+        if (ios && v && !v.paused) toBackgroundAudio();
+      } else fromBackgroundAudio();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [isVideo, ios, toBackgroundAudio, fromBackgroundAudio]);
+
+  /** The system paused the video because the app went to the background (not the user, not the end). */
+  const onVideoPause = () => {
+    if (handingOffRef.current) {
+      save();
+      return false;
+    }
+    if (document.visibilityState === 'hidden' && Date.now() - userPauseAtRef.current > 1500 && toBackgroundAudio()) return true;
+    return false;
+  };
+
+  // The hidden <audio> may only start later (without a tap) if it was started once during a tap: do that
+  // silently on the first tap/key in the player.
+  useEffect(() => {
+    if (!isVideo || !url) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const unlock = () => {
+      root.removeEventListener('pointerup', unlock, true);
+      root.removeEventListener('keydown', unlock, true);
+      const a = bgAudioRef.current;
+      if (!a || bgActiveRef.current) return;
+      a.muted = true;
+      a.play()
+        .then(() => {
+          if (!bgActiveRef.current) a.pause();
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!bgActiveRef.current) a.muted = false;
+        });
+    };
+    root.addEventListener('pointerup', unlock, true);
+    root.addEventListener('keydown', unlock, true);
+    return () => {
+      root.removeEventListener('pointerup', unlock, true);
+      root.removeEventListener('keydown', unlock, true);
+    };
+  }, [isVideo, url]);
+
+  useEffect(() => {
+    const v = videoElRef.current ?? (isVideo ? mediaRef.current : null);
+    if (!v) return;
+    v.setAttribute('autopictureinpicture', ''); // Safari/Chrome: go to PiP automatically where supported
+    const sync = () => setPip(inPip(v));
+    v.addEventListener('enterpictureinpicture', sync);
+    v.addEventListener('leavepictureinpicture', sync);
+    v.addEventListener('webkitpresentationmodechanged', sync);
+    return () => {
+      v.removeEventListener('enterpictureinpicture', sync);
+      v.removeEventListener('leavepictureinpicture', sync);
+      v.removeEventListener('webkitpresentationmodechanged', sync);
+    };
+  }, [isVideo, url]);
+
+  // Chrome (Android / PC): automatic PiP when switching away while the video plays.
+  useEffect(() => {
+    if (!isVideo || !('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => void togglePip());
+    } catch {
+      return;
+    }
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler('enterpictureinpicture' as MediaSessionAction, null);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [isVideo, togglePip]);
+
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -508,7 +679,10 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       }
     };
     set('play', () => void mediaRef.current?.play());
-    set('pause', () => mediaRef.current?.pause());
+    set('pause', () => {
+      userPauseAtRef.current = Date.now();
+      mediaRef.current?.pause();
+    });
     set('seekbackward', (d) => skip(-(d.seekOffset || 10)));
     set('seekforward', (d) => skip(d.seekOffset || 30));
     set('seekto', (d) => d.seekTime !== undefined && seekTo(d.seekTime));
@@ -917,6 +1091,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             onTimeUpdate={onTimeUpdate}
             onPlay={() => setPlaying(true)}
             onPause={() => {
+              if (handingOffRef.current) return void save();
+              if (onVideoPause()) return;
               setPlaying(false);
               save();
             }}
@@ -942,6 +1118,36 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           >
             {captionsUrl && <track ref={trackElRef} kind="captions" src={captionsUrl} srcLang="und" label="Captions" />}
           </video>
+        ) : null}
+        {isVideo ? (
+          url && <audio
+            ref={bgAudioRef}
+            src={url}
+            preload="auto"
+            hidden
+            onTimeUpdate={() => bgActiveRef.current && onTimeUpdate()}
+            onPlay={() => bgActiveRef.current && setPlaying(true)}
+            onPause={() => {
+              if (!bgActiveRef.current || handingOffRef.current) return;
+              setPlaying(false);
+              save();
+            }}
+            onEnded={() => {
+              if (!bgActiveRef.current) return;
+              setPlaying(false);
+              save();
+            }}
+            onSeeked={() => {
+              if (!bgActiveRef.current) return;
+              save();
+              syncPosition();
+            }}
+            onRateChange={(e) => {
+              if (!bgActiveRef.current) return;
+              setRate(clampRate(e.currentTarget.playbackRate));
+              syncPosition();
+            }}
+          />
         ) : (
           <>
             <audio
@@ -1186,6 +1392,17 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             <button className={`icon-btn ${panel ? 'on' : ''}`} onClick={() => setPanel((p) => !p)} aria-label="Chapters" title="Chapters (C)">
               <Icon name="chapters" />
             </button>
+            {isVideo && pipSupported() && (
+              <button
+                className={`icon-btn ${pip ? 'on' : ''}`}
+                onClick={() => void togglePip()}
+                aria-pressed={pip}
+                aria-label="Picture in picture"
+                title="Picture in picture (mini player)"
+              >
+                <Icon name="pip" />
+              </button>
+            )}
             {isVideo && (
               <button className="icon-btn" onClick={toggleFullscreen} aria-label="Fullscreen" title="Fullscreen (F)">
                 <Icon name={fullscreen ? 'fullscreenExit' : 'fullscreen'} />

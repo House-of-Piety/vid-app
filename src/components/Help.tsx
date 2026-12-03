@@ -66,6 +66,10 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>On the iPhone, tap “Open file(s)”, browse to the folder in the Files picker, and select the media file and its .vtt files together.</li>
           <li>If .vtt files are greyed out, use “Pick any file type”.</li>
           <li>
+            <b>Leaving the app during a video:</b> the sound keeps playing (lock-screen controls work) and the video picks up from there
+            when you come back. For a floating mini player, tap the picture-in-picture button before you leave.
+          </li>
+          <li>
             A <b>study .zip</b> (media + .vtt + .quiz.json inside) can be picked on its own: the app reads it in place, no unzipping
             needed. The ⤓ button on a file saves it with its .vtt and quiz files as one .zip (PC: Save dialog; phone: share sheet → Save
             to Files). Zips are stored without compression so big videos open instantly.
