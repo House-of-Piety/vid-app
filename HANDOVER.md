@@ -2,7 +2,9 @@
 
 ## Last session
 
-2026-12-03 — Quiz system designed ([docs/QUIZ.md](docs/QUIZ.md)), `quizmake` / `study` skills written, and quiz phases 1, 2 and 4 built (not deployed yet; live site still `b5b7dcf`). Four commits that day had a personal author e-mail; Video-control's history was rewritten (author/committer → GitHub no-reply) and force-pushed, so any other clone must `git fetch && git reset --hard origin/main`. 2026-11-24: centred app-drawn captions, phone speed panel, pinch zoom — deployed.
+2026-12-03 (later) — Study .zip packs (open in place, Save as zip; study skill writes a stored zip), video keeps playing when leaving the app (PiP button + hidden-audio hand-off), all deployed. Auto-deploy set up: on User's PC `git push` updates both Video-control and vid-app, with a local pre-push hook guarding against personal info. User asked about storing zips in a private GitHub repo reachable only through the app; options explained (token, separate repo, encryption, 100 MB file limit / Releases) and User chose to leave it for now. Nothing verified on a real iPhone yet.
+
+Earlier 2026-12-03 — Quiz system designed ([docs/QUIZ.md](docs/QUIZ.md)), `quizmake` / `study` skills written, and quiz phases 1, 2 and 4 built (not deployed yet; live site still `b5b7dcf`). Four commits that day had a personal author e-mail; Video-control's history was rewritten (author/committer → GitHub no-reply) and force-pushed, so any other clone must `git fetch && git reset --hard origin/main`. 2026-11-24: centred app-drawn captions, phone speed panel, pinch zoom — deployed.
 
 Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA (Vite + React + TypeScript) that plays local audio/video with chapters, resumes reliably, keeps files in app storage, supports lock-screen/headphone chapter controls, and has a Cardboard VR mode that reads the viewer's QR code profile and does its own lens-distortion pass. Deployed to GitHub Pages from `House-of-Piety/vid-app`; development and docs live in `House-of-Piety/Video-control`. Checked vid-app for personal information (none found). Not yet tested on an iPhone.
 
@@ -59,7 +61,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending decisions
 
-- Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Build phases 1–4 and 6 pending; quizmake/study skills drafted in `skills/` (2026-12-03).
+- Cloud library for zips (parked by User, 2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
+- Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Phases 1, 2, 4 built; 3 later, 6 skipped.
 
 ## Risks
 

@@ -2,7 +2,7 @@
 
 ## What's live
 
-- https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `b5b7dcf`). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
+- https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `11103b2` or later — every push deploys). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
 - `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03). Study zips deployed at `6f24348`; background play for video (PiP + audio hand-off) deployed at `809f516` for User's iPhone test. From 2026-12-03 every `git push` also deploys (origin has a second push URL for vid-app; see CLAUDE.md).
 
 ## Done and verified (desktop Chrome / browser pane, 2026-11-23 – 12-03)
@@ -17,7 +17,7 @@
 
 - Captions: only one text track shows (sidecar preferred, else embedded), checked in Chrome with a simulated embedded track.
 - Captions drawn by the app, centred on the picture; speed popover fits on phones; pinch zoom/pan on video (2026-11-24, deployed).
-- Quiz phases 1, 2, 4 (2026-12-03): `.quiz.json` sidecar + IndexedDB cache, Study screen (random / due / all / mistakes, Leitner), questions during playback. `npm test`: 77 tests in 6 files pass (2026-12-03).
+- Quiz phases 1, 2, 4 (2026-12-03): `.quiz.json` sidecar + IndexedDB cache, Study screen (random / due / all / mistakes, Leitner), questions during playback. `npm test`: 83 tests pass after the zip work (2026-12-03).
 - VR remote: simulated gamepad in Chrome — buttons, stick, chapter jumps, play/pause, HUD navigation to Exit VR. Default phone = iPhone 13 Pro on a fresh install.
 
 ## Not verified (to check)
@@ -54,4 +54,5 @@
 ## Open questions for User
 
 - Waiting on iPhone test results.
+- Cloud library for zips in a private GitHub repo: parked ("Leave it for now", 2026-12-03); see HANDOVER Pending decisions.
 - Quiz: remaining open questions in [docs/QUIZ.md](docs/QUIZ.md) section 8.
