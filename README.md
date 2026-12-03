@@ -54,7 +54,7 @@ npm run build
 npm run preview    # production build with the service worker: http://localhost:4173/vid-app/
 ```
 
-Regenerate test fixtures (needs ffmpeg on PATH): `npm run fixtures` and `npm run fixtures:qr`. Regenerate the icons: `npm run icons`.
+Regenerate test fixtures (needs ffmpeg on PATH): `npm run fixtures`, `npm run fixtures:qr` and `npm run fixtures:zip` (Python). Regenerate the icons: `npm run icons`.
 
 ## Repositories and deploy
 
@@ -74,6 +74,10 @@ git push pages main
 That runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml) in vid-app: install → test → build → publish `dist/` to GitHub Pages. The workflow only runs when the repository is `House-of-Piety/vid-app`.
 
 Pages setup (already done): vid-app is public, **Settings → Pages → Source** is **GitHub Actions**, and the org allows Pages creation. The Vite `base` is `/vid-app/` (see [vite.config.ts](vite.config.ts)); change it if the deploy repository is renamed.
+
+## Study zips
+
+A `.zip` with the media and its `.vtt` / `.quiz.json` files inside can be opened directly (Open file(s), drag-and-drop, or inside an opened folder); nothing is unpacked. The ⤓ button on a file saves it with its sidecars as one `.zip`. Zips should be made without compression (the `study` skill does this) so videos play straight from the zip.
 
 ## Quizzes
 

@@ -8,6 +8,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-03 — Study .zip packs: open a zip in place (`lib/zip.ts`, `lib/zipMedia.ts`), Save as zip button, Help text, `tests/zip.test.ts`; study skill makes `<name>.zip` (ZIP_STORED).
+- 2026-12-03 — Quiz deployed to vid-app (`ff0ee39`).
 - 2026-12-03 — Rewrote author e-mail on the day's first four commits to the no-reply address (force-push to `origin` only; `pages` untouched).
 - 2026-12-03 — Quiz design + `skills/quizmake/`, `skills/study/`.
 - 2026-12-03 — Quiz phases 1, 2, 4: `.quiz.json` sidecar, Study screen (random / due / all / mistakes rounds, Leitner), questions during playback with rewind to explanation, Help section.
@@ -23,7 +25,9 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 ## Pending tasks
 
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
-- [ ] Quiz phase 3 (calculations + number pad) and phase 6 (VR answering) — docs/QUIZ.md §7.
+- [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
+- [ ] Deploy the zip feature: `git push pages main` (ask User first).
+- [ ] Update the installed `study` skill/plugin from `skills/study/SKILL.md` (it now writes `<name>.zip`).
 - [ ] Redeploy with `git push pages main` once User OKs it (quiz isn't live until then).
 - [ ] Answer the remaining quiz open questions (docs/QUIZ.md §8).
 - [ ] Run [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone (User).
@@ -31,7 +35,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] Confirm the live site cold-starts with the network off (Edge, installed as an app).
 - [ ] Try "Open folder" in Edge with a real Kokoromake output folder, including the reopen-permission flow after restarting.
 - [ ] Optional: update GitHub Actions versions when Node-24 releases are out.
-- [x] Quiz phases 1, 2, 4 (2026-12-03).
+- [x] Study .zip: open in place, Save as zip; study skill writes a stored zip (2026-12-03).
+- [x] Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03).
 - [x] Author e-mail fixed in history (2026-12-03).
 - [x] Captions centred, speed panel, pinch zoom; redeployed (2026-11-24).
 - [x] Deploy to GitHub Pages (2026-11-23).
@@ -45,6 +50,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] iPhone: MP4 with embedded subtitles + `.captions.vtt` shows each line once.
 - [ ] VR Box remote on iPhone (game mode vs iOS/music mode) and on Windows.
 - [ ] VR frame rate on iPhone 13 Pro (target 60 fps).
+- [ ] iPhone: pick a study .zip from Files (stored MP4 inside plays, chapters/captions/quiz load), Keep in app from the zip, ⤓ → share sheet → Save to Files.
+- [ ] Android Chrome: same zip flow; install as app.
 - [ ] iPhone: pinch zoom/pan (no page zoom, no accidental play/pause); captions follow the zoomed picture.
 
 ## Pending decisions

@@ -3,7 +3,7 @@
 ## What's live
 
 - https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `b5b7dcf`). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
-- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Video-control is ahead with the quiz (phases 1, 2, 4) — **not live** until User OKs `git push pages main`.
+- `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03). Video-control is ahead with the study-zip feature — not live until User OKs `git push pages main`.
 
 ## Done and verified (desktop Chrome / browser pane, 2026-11-23 – 12-03)
 
@@ -26,6 +26,7 @@
 - Live site with the network actually off (only the local preview was tested offline).
 - "Open folder" on Edge with a real folder (the persisted-handle reopen flow wasn't clicked through).
 - A real VR Box remote (only a simulated gamepad was used); real embedded-subtitle MP4 on iPhone.
+- Study .zip on iPhone/Android (only desktop Chrome checked: zip opened, played with chapters + captions, Keep in app from the zip, Save-as-zip contents).
 - Quiz on a real iPhone (file picking with `.quiz.json`, overlay, Keep in app with a quiz).
 - Lens correctness through real Cardboard lenses (only the maths is tested).
 
@@ -39,14 +40,14 @@
 
 ## Half-done
 
-- Quiz: phase 3 (calculation items + number pad; `calc` items are skipped with a warning for now), phase 6 (VR answering), `pendingQuizItem` on resume, Home due-count badge. See [docs/QUIZ.md](docs/QUIZ.md).
+- Quiz: phase 3 (calculation items + number pad; `calc` items are skipped with a warning for now) — User: can wait. Phase 6 (VR answering) skipped. Also not built: `pendingQuizItem` on resume, Home due-count badge. See [docs/QUIZ.md](docs/QUIZ.md).
 
 ## Next steps, in order
 
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
-2. With User's OK, `git push pages main` to put the quiz live (history is clean: all commits use the no-reply address since 2026-12-03).
+2. With User's OK, `git push pages main` to put the study-zip feature live.
 3. Fix whatever the iPhone test finds; redeploy the same way.
-4. Quiz phase 3, then phase 6.
+4. Quiz phase 3 (calculations) when User wants it.
 5. Optional: bump GitHub Actions to Node-24 versions when available.
 
 ## Open questions for User
