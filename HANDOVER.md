@@ -8,6 +8,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-03 — Video keeps playing when you leave the app: PiP button (mini player), auto-PiP on Chrome, hidden-`<audio>` hand-off for the sound on iPhone. Zip feature deployed (`6f24348`).
 - 2026-12-03 — Study .zip packs: open a zip in place (`lib/zip.ts`, `lib/zipMedia.ts`), Save as zip button, Help text, `tests/zip.test.ts`; study skill makes `<name>.zip` (ZIP_STORED).
 - 2026-12-03 — Quiz deployed to vid-app (`ff0ee39`).
 - 2026-12-03 — Rewrote author e-mail on the day's first four commits to the no-reply address (force-push to `origin` only; `pages` untouched).
@@ -26,7 +27,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
 - [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
-- [ ] Deploy the zip feature: `git push pages main` (ask User first).
+- [x] Zip feature deployed to vid-app at `6f24348` (2026-12-03).
 - [ ] Update the installed `study` skill/plugin from `skills/study/SKILL.md` (it now writes `<name>.zip`).
 - [ ] Redeploy with `git push pages main` once User OKs it (quiz isn't live until then).
 - [ ] Answer the remaining quiz open questions (docs/QUIZ.md §8).
@@ -50,6 +51,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] iPhone: MP4 with embedded subtitles + `.captions.vtt` shows each line once.
 - [ ] VR Box remote on iPhone (game mode vs iOS/music mode) and on Windows.
 - [ ] VR frame rate on iPhone 13 Pro (target 60 fps).
+- [ ] iPhone: leave the app while a video plays → sound continues; lock screen ⏯/⏮/⏭ work; coming back continues the video at the same spot. PiP button → mini player; native fullscreen + Home → iOS auto-PiP.
 - [ ] iPhone: pick a study .zip from Files (stored MP4 inside plays, chapters/captions/quiz load), Keep in app from the zip, ⤓ → share sheet → Save to Files.
 - [ ] Android Chrome: same zip flow; install as app.
 - [ ] iPhone: pinch zoom/pan (no page zoom, no accidental play/pause); captions follow the zoomed picture.
