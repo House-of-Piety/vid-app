@@ -5,8 +5,15 @@ import { Player } from './components/Player';
 import { Help } from './components/Help';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { VRSettingsScreen } from './components/VRSettingsScreen';
+import { Study } from './components/Study';
+import type { Quiz } from './lib/quiz/types';
 
-type Screen = { name: 'home' } | { name: 'player'; item: MediaItem } | { name: 'help' } | { name: 'vr-settings' };
+type Screen =
+  | { name: 'home' }
+  | { name: 'player'; item: MediaItem; startAt?: number }
+  | { name: 'help' }
+  | { name: 'vr-settings' }
+  | { name: 'study'; quiz: Quiz; warnings: string[]; item?: MediaItem };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -74,11 +81,29 @@ export function App() {
           onOpen={(item) => go({ name: 'player', item })}
           onHelp={() => go({ name: 'help' })}
           onVRSettings={() => go({ name: 'vr-settings' })}
+          onStudy={(quiz, warnings, item) => go({ name: 'study', quiz, warnings, item })}
           dropped={dropped}
           onDroppedHandled={() => setDropped(null)}
         />
       </div>
-      {screen.name === 'player' && <Player key={screen.item.id} item={screen.item} onClose={back} />}
+      {screen.name === 'player' && (
+        <Player
+          key={`${screen.item.id}|${screen.startAt ?? ''}`}
+          item={screen.item}
+          startAt={screen.startAt}
+          onClose={back}
+          onStudy={(quiz, warnings) => go({ name: 'study', quiz, warnings, item: screen.item })}
+        />
+      )}
+      {screen.name === 'study' && (
+        <Study
+          key={screen.quiz.id}
+          quiz={screen.quiz}
+          warnings={screen.warnings}
+          onClose={back}
+          onWatch={screen.item ? (t) => setScreen({ name: 'player', item: screen.item!, startAt: t }) : undefined}
+        />
+      )}
       {screen.name === 'help' && <Help onClose={back} />}
       {screen.name === 'vr-settings' && <VRSettingsScreen onClose={back} />}
       {dragging && <div className="drop-overlay">Drop audio/video files (and their .vtt files)</div>}

@@ -6,6 +6,7 @@
 
 ## What changed
 
+- 2026-12-03 — Quiz phases 1, 2, 4: `.quiz.json` sidecar, Study screen (random / due / all / mistakes rounds, Leitner), questions during playback with rewind to explanation, Help section.
 - 2026-11-23 — Scaffold, theme, chapter parsers (VTT, chpl, QuickTime chapter track, ID3) + ffmpeg fixtures and tests.
 - 2026-11-23 — Player, chapters panel, resume (IndexedDB + localStorage mirror), library (Open folder / files / drag-drop), Keep in app (OPFS → worker → IndexedDB), Media Session, captions, PWA shell, original icon, Help screen.
 - 2026-11-23 — VR core: viewer-profile protobuf decoder/encoder, QR import/export, iPhone screen table, distortion maths + tests.
@@ -15,6 +16,10 @@
 - 2026-11-23 — Remotes split: `origin` = Video-control, `pages` = vid-app; deploy workflow only runs in vid-app.
 
 ## Pending tasks
+
+- [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
+- [ ] Quiz phase 3 (calculations + number pad) and phase 6 (VR answering) — docs/QUIZ.md §7.
+- [ ] Redeploy with `git push pages main` once User OKs it (quiz isn't live until then).
 
 - [ ] Run [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone (User).
 - [ ] Fix issues found by the iPhone test, then redeploy with `git push pages main` (ask User first).

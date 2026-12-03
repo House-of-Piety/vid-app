@@ -10,12 +10,22 @@ import { Icon } from './Icons';
 import { SeekBar } from './SeekBar';
 import { ChaptersPanel } from './ChaptersPanel';
 import { VRHost } from './VRHost';
+import { QuizOverlay, type QuizPrompt } from './QuizOverlay';
+import { cacheQuiz, getSettings, loadProgress, saveSettings } from '../lib/quiz/store';
+import { crossedChapterEnd, crossedCheckpoints, RECENT_MS } from '../lib/quiz/trigger';
+import { progressKey } from '../lib/quiz/srs';
+import type { ItemProgress, PlaybackMode, Quiz, QuizItem, QuizSettings } from '../lib/quiz/types';
 import { NO_ZOOM, clampZoom, panZoom, pinchZoom, snapZoom, visiblePicture, zoomBox, type Pt, type Zoom } from '../lib/zoom';
 
 interface Props {
   item: MediaItem;
+  /** Start here instead of the saved position ("Watch this part" from Study). */
+  startAt?: number;
   onClose: () => void;
+  onStudy?: (quiz: Quiz, warnings: string[]) => void;
 }
+
+const MODE_LABEL: Record<PlaybackMode, string> = { off: 'Off', end: 'End of chapter', checkpoints: 'Checkpoints' };
 
 const SOURCE_LABEL: Record<ChapterSource, string> = {
   vtt: 'from .chapters.vtt',
@@ -47,7 +57,7 @@ function centreCue(c: TextTrackCue) {
   }
 }
 
-export function Player({ item, onClose }: Props) {
+export function Player({ item, startAt, onClose, onStudy }: Props) {
   const ios = useMemo(isIOS, []);
   const isVideo = item.kind === 'video';
   const mediaRef = useRef<MediaEl>(null);
@@ -87,6 +97,19 @@ export function Player({ item, onClose }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
   const [vr, setVr] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
+  // quiz (docs/QUIZ.md §5)
+  const [quiz, setQuiz] = useState<{ quiz: Quiz; warnings: string[] } | null>(null);
+  const [quizSettings, setQuizSettings] = useState<QuizSettings>({ playback: 'off', mustAnswer: false });
+  const [quizMenu, setQuizMenu] = useState(false);
+  const [prompt, setPrompt] = useState<QuizPrompt | null>(null);
+  const [missed, setMissed] = useState<QuizItem[]>([]);
+  const quizRef = useRef<Quiz | null>(null);
+  const quizSettingsRef = useRef(quizSettings);
+  const quizProgressRef = useRef(new Map<string, ItemProgress>());
+  const promptRef = useRef<QuizPrompt | null>(null);
+  const prevTimeRef = useRef(0);
+  quizSettingsRef.current = quizSettings;
+  promptRef.current = prompt;
 
   const fileRef = useRef<File | null>(null);
   const keyRef = useRef<string | null>(null);
@@ -119,6 +142,20 @@ export function Player({ item, onClose }: Props) {
         item.getChaptersVtt?.().then((f) => f.text()).catch(() => null) ?? null,
         item.getCaptionsVtt?.().then((f) => f.text()).catch(() => null) ?? null,
       ]);
+      if (item.getQuizJson) {
+        void item
+          .getQuizJson()
+          .then((f) => f.text())
+          .then(cacheQuiz)
+          .then(async (q) => {
+            if (cancelled) return;
+            quizRef.current = q.quiz;
+            quizProgressRef.current = await loadProgress(q.quiz.id);
+            setQuizSettings(await getSettings(q.quiz));
+            setQuiz(q);
+          })
+          .catch(() => undefined);
+      }
       const res = await loadChapters(blobSource(file), chText);
       if (cancelled) return;
       setChapters(res.chapters);
@@ -206,13 +243,14 @@ export function Player({ item, onClose }: Props) {
         setVolume(saved.volume);
       }
     }
-    const pos = resumePosition(saved, d);
+    const pos = startAt !== undefined ? Math.min(Math.max(0, startAt), Math.max(0, d - 1)) : resumePosition(saved, d);
     if (pos > 0) {
       skipSeekSaveRef.current = true;
       el.currentTime = pos;
       setTime(pos);
-      setToast({ at: pos });
+      if (startAt === undefined) setToast({ at: pos });
     }
+    prevTimeRef.current = pos;
     readyRef.current = true;
     el.play().catch(() => undefined);
   };
@@ -220,6 +258,7 @@ export function Player({ item, onClose }: Props) {
   const onTimeUpdate = () => {
     const el = mediaRef.current!;
     setTime(el.currentTime);
+    checkQuiz(el);
     const idx = chapterIndexAt(chaptersRef.current, el.currentTime);
     if (idx !== lastIdxRef.current) {
       const first = lastIdxRef.current === -1;
@@ -227,6 +266,42 @@ export function Player({ item, onClose }: Props) {
       if (!first) save();
     }
   };
+
+  /** Ask questions at checkpoints / chapter ends during normal playback (never after a seek). */
+  function checkQuiz(el: HTMLMediaElement) {
+    const prev = prevTimeRef.current;
+    const cur = el.currentTime;
+    prevTimeRef.current = cur;
+    const q = quizRef.current;
+    const mode = quizSettingsRef.current.playback;
+    if (!q || mode === 'off' || !readyRef.current || promptRef.current || el.paused || el.seeking) return;
+    const now = Date.now();
+    const fresh = (it: QuizItem) => {
+      const p = quizProgressRef.current.get(progressKey(q.id, it.id));
+      // answered right recently: don't ask again (rewinds and the resume rewind would loop otherwise)
+      return !(p && p.box > 1 && now - p.lastAnsweredAt < RECENT_MS);
+    };
+    let items: QuizItem[] = [];
+    let reason: QuizPrompt['reason'] = 'checkpoint';
+    if (mode === 'checkpoints') items = crossedCheckpoints(prev, cur, q.items).filter(fresh);
+    else {
+      const ch = crossedChapterEnd(prev, cur, q.chapters, el.duration);
+      if (ch !== null) {
+        reason = 'end';
+        const due = (it: QuizItem) => (quizProgressRef.current.get(progressKey(q.id, it.id))?.due ?? 0) <= now;
+        items = q.items.filter((it) => it.chapter === ch && fresh(it));
+        items = [...items.filter(due), ...items.filter((it) => !due(it))].slice(0, 5);
+      }
+    }
+    if (!items.length) return;
+    if (document.visibilityState === 'hidden') {
+      // screen locked / app in the background: keep playing, ask later
+      setMissed((m) => [...m, ...items.filter((it) => !m.includes(it))]);
+      return;
+    }
+    el.pause();
+    setPrompt({ items, pos: 0, reason });
+  }
 
   const onMediaError = () => {
     const el = mediaRef.current;
@@ -490,6 +565,7 @@ export function Player({ item, onClose }: Props) {
   useEffect(() => {
     if (vr) return;
     const onKey = (e: KeyboardEvent) => {
+      if (promptRef.current) return; // the question card has its own keys
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = mediaRef.current;
@@ -760,6 +836,62 @@ export function Player({ item, onClose }: Props) {
             {chapter ? ` · ${chapter.title}` : ''}
           </span>
         </div>
+        {quiz && (
+          <div className="quiz-menu-wrap">
+            <button
+              className={`icon-btn ${quizSettings.playback !== 'off' ? 'on' : ''}`}
+              onClick={() => setQuizMenu((o) => !o)}
+              aria-label="Quiz"
+              aria-expanded={quizMenu}
+              title="Quiz"
+            >
+              <Icon name="quiz" />
+            </button>
+            {quizMenu && (
+              <div className="popover quiz-menu" role="dialog" aria-label="Quiz">
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    setQuizMenu(false);
+                    onStudy?.(quiz.quiz, quiz.warnings);
+                  }}
+                >
+                  Study ({quiz.quiz.items.length} questions)
+                </button>
+                <fieldset>
+                  <legend className="muted small">Questions during playback</legend>
+                  {(['off', 'end', 'checkpoints'] as PlaybackMode[]).map((m) => (
+                    <label key={m}>
+                      <input
+                        type="radio"
+                        name="quiz-mode"
+                        checked={quizSettings.playback === m}
+                        onChange={() => {
+                          const s = { ...quizSettings, playback: m };
+                          setQuizSettings(s);
+                          void saveSettings(quiz.quiz.id, s);
+                        }}
+                      />
+                      {MODE_LABEL[m]}
+                    </label>
+                  ))}
+                </fieldset>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={quizSettings.mustAnswer}
+                    onChange={(e) => {
+                      const s = { ...quizSettings, mustAnswer: e.target.checked };
+                      setQuizSettings(s);
+                      void saveSettings(quiz.quiz.id, s);
+                    }}
+                  />
+                  Must answer (no Skip button)
+                </label>
+              </div>
+            )}
+          </div>
+        )}
         <button className="icon-btn" onClick={() => setVr(true)} aria-label="VR mode" title="VR mode">
           <Icon name="vr" />
         </button>
@@ -859,7 +991,7 @@ export function Player({ item, onClose }: Props) {
             </div>
           </>
         )}
-        {isVideo && captionsOn && videoCaption && captionBox && (
+        {isVideo && captionsOn && videoCaption && captionBox && !prompt && (
           <div
             className="video-caption"
             style={{ left: captionBox.left, width: captionBox.width, bottom: captionBox.bottom, fontSize: captionBox.font }}
@@ -907,6 +1039,48 @@ export function Player({ item, onClose }: Props) {
             <Icon name="close" />
           </button>
         </div>
+      )}
+
+      {missed.length > 0 && !prompt && (
+        <div className="toast quiz-missed" role="status">
+          <span>
+            {missed.length} question{missed.length > 1 ? 's' : ''} came up while the screen was off.
+          </span>
+          <button
+            className="btn"
+            onClick={() => {
+              mediaRef.current?.pause();
+              setPrompt({ items: missed, pos: 0, reason: 'missed' });
+              setMissed([]);
+            }}
+          >
+            Answer now
+          </button>
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => setMissed([])}>
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
+
+      {prompt && quiz && (
+        <QuizOverlay
+          quiz={quiz.quiz}
+          prompt={prompt}
+          mustAnswer={quizSettings.mustAnswer}
+          progress={quizProgressRef.current}
+          onProgress={(p) => quizProgressRef.current.set(p.key, p)}
+          onNext={() => setPrompt((pr) => (pr ? { ...pr, pos: pr.pos + 1 } : pr))}
+          onRewind={(t) => {
+            setPrompt(null);
+            seekTo(t);
+            prevTimeRef.current = t;
+            void mediaRef.current?.play().catch(() => undefined);
+          }}
+          onDone={() => {
+            setPrompt(null);
+            void mediaRef.current?.play().catch(() => undefined);
+          }}
+        />
       )}
 
       <div className="controls" ref={controlsRef} onPointerDown={poke}>

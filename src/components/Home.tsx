@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FILE_ACCEPT, formatBytes, fromFileList, playabilityProblem, type MediaItem } from '../lib/media';
+import { FILE_ACCEPT, baseOf, formatBytes, fromFileList, isQuizName, playabilityProblem, type MediaItem } from '../lib/media';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
   deleteImported,
@@ -18,12 +18,16 @@ import { normalizeName } from '../lib/resume';
 import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
+import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
+import { parseQuiz } from '../lib/quiz/parse';
+import type { Quiz } from '../lib/quiz/types';
 
 interface Props {
   visible: boolean;
   onOpen: (item: MediaItem) => void;
   onHelp: () => void;
   onVRSettings: () => void;
+  onStudy: (quiz: Quiz, warnings: string[], item?: MediaItem) => void;
   /** Files dropped anywhere on the window (handled by App). */
   dropped: File[] | null;
   onDroppedHandled: () => void;
@@ -38,7 +42,7 @@ const BACKEND_LABEL: Record<Backend, string> = {
 const sameFile = (r: Pick<ResumeState, 'name' | 'size'>, m: Pick<MediaItem, 'name' | 'size'>) =>
   normalizeName(r.name) === normalizeName(m.name) && r.size === m.size;
 
-export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDroppedHandled }: Props) {
+export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled }: Props) {
   const [library, setLibrary] = useState<MediaItem[]>([]);
   const [picked, setPicked] = useState<MediaItem[]>([]);
   const [folder, setFolder] = useState<FileSystemDirectoryHandle | null>(null);
@@ -51,6 +55,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
   const [importing, setImporting] = useState<{ id: string; p: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<ResumeState | null>(null);
+  const [quizzes, setQuizzes] = useState<CachedQuiz[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const anyInput = useRef<HTMLInputElement>(null);
 
@@ -58,6 +63,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
     setResumes(await listResume());
     setImported(await listImported());
     setEstimate(await storageEstimate());
+    setQuizzes(await listCachedQuizzes());
   };
 
   // Refresh the Continue list / storage each time the home screen is shown.
@@ -112,9 +118,29 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
     if ((await folderPermission(folder, true)) === 'granted') await scan(folder);
   }
 
-  function handlePicked(files: Iterable<File>) {
+  /** Cache every .quiz.json in a selection, so its Study screen works even without the media. */
+  async function cacheQuizzes(files: File[]): Promise<number> {
+    let n = 0;
+    for (const f of files.filter((x) => isQuizName(x.name))) {
+      try {
+        await cacheQuiz(await f.text());
+        n++;
+      } catch (e) {
+        setMessage(`“${f.name}”: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    if (n) setQuizzes(await listCachedQuizzes());
+    return n;
+  }
+
+  function handlePicked(list: Iterable<File>) {
+    const files = [...list];
     const items = fromFileList(files);
+    void cacheQuizzes(files).then((n) => {
+      if (n && !items.length) setMessage(n === 1 ? 'Quiz added. Open it under Study.' : `${n} quizzes added. Open them under Study.`);
+    });
     if (!items.length) {
+      if (files.some((f) => isQuizName(f.name))) return;
       setMessage('No playable media in the selection. Pick the audio/video file (and its .vtt files) together.');
       return;
     }
@@ -159,6 +185,42 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
     if (m) return onOpen(m);
     setPending(r);
     fileInput.current?.click();
+  }
+
+  /** Media a cached quiz was made for (picked, scanned or kept in app), if any. */
+  function mediaForQuiz(q: CachedQuiz): MediaItem | undefined {
+    if (!q.mediaName) return undefined;
+    const base = baseOf(q.mediaName).toLowerCase();
+    const same = (name: string) => baseOf(name).toLowerCase() === base;
+    const imp = imported.find((i) => same(i.name));
+    return allMedia.find((m) => same(m.name) && m.kind === 'video') ?? allMedia.find((m) => same(m.name)) ?? (imp && importedToMedia(imp));
+  }
+
+  async function openStudy(q: CachedQuiz) {
+    const media = mediaForQuiz(q);
+    // a fresher copy next to the media wins over the cached text
+    if (media?.getQuizJson) {
+      try {
+        const res = await cacheQuiz(await (await media.getQuizJson()).text());
+        if (res.quiz.id === q.id) return onStudy(res.quiz, res.warnings, media);
+      } catch {
+        /* fall back to the cached copy */
+      }
+    }
+    try {
+      const res = parseQuiz(q.text);
+      onStudy(res.quiz, res.warnings, media);
+    } catch (e) {
+      const quiz = await loadCachedQuiz(q.id).catch(() => null);
+      if (quiz) onStudy(quiz, [], media);
+      else setMessage(`Couldn't open the quiz: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  async function removeQuiz(q: CachedQuiz) {
+    if (!confirm(`Remove the quiz “${q.title}” and its progress from the app? The file itself isn't touched.`)) return;
+    await deleteCachedQuiz(q.id, true);
+    setQuizzes(await listCachedQuizzes());
   }
 
   const isAvailable = (r: ResumeState) =>
@@ -285,6 +347,32 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
         </section>
       )}
 
+      {quizzes.length > 0 && (
+        <section>
+          <h2>Study</h2>
+          <ul className="list">
+            {quizzes.map((q) => {
+              const media = mediaForQuiz(q);
+              return (
+                <li key={q.id} className="row">
+                  <button className="row-main" onClick={() => void openStudy(q)}>
+                    <span className="row-title">
+                      <Icon name="quiz" size={16} /> {q.title}
+                    </span>
+                    <span className="row-sub muted small">
+                      {q.itemCount} questions{media ? ' · video available' : ' · works without the video'}
+                    </span>
+                  </button>
+                  <button className="icon-btn" aria-label={`Remove quiz ${q.title}`} title="Remove quiz" onClick={() => void removeQuiz(q)}>
+                    <Icon name="trash" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {(groups.length > 0 || scanning) && (
         <section>
           <h2>
@@ -326,6 +414,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
                           {it.ext.toUpperCase()} · {formatBytes(it.size)}
                           {it.getChaptersVtt ? ' · chapters.vtt' : ''}
                           {it.getCaptionsVtt ? ' · captions' : ''}
+                          {it.getQuizJson ? ' · quiz' : ''}
                           {problem ? ` · ${problem}` : ''}
                         </span>
                       </button>
@@ -365,6 +454,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, dropped, onDropped
                     {formatBytes(it.size)}
                     {it.files.some((f) => f.role === 'chapters') ? ' · chapters.vtt' : ''}
                     {it.files.some((f) => f.role === 'captions') ? ' · captions' : ''}
+                    {it.files.some((f) => f.role === 'quiz') ? ' · quiz' : ''}
                   </span>
                 </button>
                 <button className="icon-btn" aria-label={`Delete ${it.name} from app storage`} title="Delete" onClick={() => removeImported(it)}>

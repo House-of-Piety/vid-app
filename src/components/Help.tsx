@@ -35,6 +35,27 @@ export function Help({ onClose }: { onClose: () => void }) {
             <b>Captions:</b> a <code>name.captions.vtt</code> file shows as a transcript line for audio, or as captions on video. Subtitles embedded in an
             MP4 are shown on iPhone when there is no .vtt file; if there is one, only the .vtt is shown (never both).
           </li>
+          <li>
+            <b>Quiz:</b> a <code>name.quiz.json</code> file (made by the quizmake skill) adds flashcards and questions. Pick it together with
+            the media.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Quiz and Study</h2>
+        <ul>
+          <li>
+            <b>During playback:</b> the quiz button at the top of the player sets when questions appear: Off, at the end of each chapter, or
+            at checkpoints right after the narration explains something. “Must answer” hides the Skip button. A wrong answer offers
+            “Rewind to explanation”.
+          </li>
+          <li>
+            <b>Study</b> (from the quiz button, or the Study list on the home screen) works without the video. Each random round picks a new
+            set of questions and shuffles them and their answers; due questions and ones you got wrong come up more often. Flashcards
+            are graded Again / Hard / Good / Easy, which sets when they come back (spaced repetition).
+          </li>
+          <li>Progress is saved on this device only; it isn't shared between devices or people.</li>
         </ul>
       </section>
 
