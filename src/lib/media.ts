@@ -32,6 +32,9 @@ export const FILE_ACCEPT = [
   'text/vtt',
   '.json',
   'application/json',
+  '.zip',
+  'application/zip',
+  'application/x-zip-compressed',
 ].join(',');
 
 const MIME: Record<string, string> = {
@@ -154,15 +157,17 @@ export function groupFiles(files: NamedFile[]): MediaItem[] {
   return items.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
+export function namedFromFiles(list: Iterable<File>, folder = ''): NamedFile[] {
+  return [...list].map((f) => ({
+    name: f.name,
+    folder: (f as File & { webkitRelativePath?: string }).webkitRelativePath?.split('/').slice(0, -1).join('/') || folder,
+    size: f.size,
+    get: async () => f,
+  }));
+}
+
 export function fromFileList(list: Iterable<File>, folder = ''): MediaItem[] {
-  return groupFiles(
-    [...list].map((f) => ({
-      name: f.name,
-      folder: (f as File & { webkitRelativePath?: string }).webkitRelativePath?.split('/').slice(0, -1).join('/') || folder,
-      size: f.size,
-      get: async () => f,
-    })),
-  );
+  return groupFiles(namedFromFiles(list, folder));
 }
 
 export function formatBytes(n: number): string {

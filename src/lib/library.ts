@@ -1,6 +1,7 @@
 /** "Open folder" library for Chrome/Edge (File System Access API). */
 import { kvGet, kvSet } from './idb';
 import { groupFiles, type MediaItem, type NamedFile, isMediaName } from './media';
+import { isZipName, namedFromZip } from './zipMedia';
 
 type PermState = 'granted' | 'denied' | 'prompt';
 interface PermHandle extends FileSystemDirectoryHandle {
@@ -53,8 +54,16 @@ export async function scanFolder(dir: FileSystemDirectoryHandle, maxDepth = 8): 
         if (depth < maxDepth && !entry.name.startsWith('.')) await walk(entry as FileSystemDirectoryHandle, path ? `${path}/${entry.name}` : entry.name, depth + 1);
       } else {
         const lower = entry.name.toLowerCase();
-        if (!isMediaName(entry.name) && !lower.endsWith('.vtt')) continue;
         const fh = entry as FileSystemFileHandle;
+        if (isZipName(entry.name)) {
+          try {
+            found.push(...(await namedFromZip(await fh.getFile(), path)));
+          } catch {
+            /* not a readable zip: skip */
+          }
+          continue;
+        }
+        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json')) continue;
         const file = await fh.getFile();
         found.push({ name: entry.name, folder: path, size: file.size, get: () => fh.getFile() });
       }

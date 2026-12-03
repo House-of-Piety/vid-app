@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { crc32, readZip, writeZip, zipEntryFile } from '../src/lib/zip';
+import { namedFromZip } from '../src/lib/zipMedia';
+import { groupFiles } from '../src/lib/media';
+
+const fx = (n: string) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url));
+const asFile = (n: string) => new File([fx(n)], n);
+const same = async (a: Blob, b: Uint8Array) => expect(Buffer.from(await a.arrayBuffer()).equals(Buffer.from(b))).toBe(true);
+
+describe('crc32', () => {
+  it('matches the standard check value', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+    expect(crc32(new Uint8Array())).toBe(0);
+  });
+});
+
+describe('readZip (zips written by Python zipfile)', () => {
+  it('stored study pack: entries are byte-identical slices', async () => {
+    const zip = asFile('study.zip');
+    const entries = await readZip(zip);
+    expect(entries.map((e) => e.name)).toEqual(['sample.m4b', 'sample.chapters.vtt', 'sample.captions.vtt']);
+    for (const e of entries) {
+      expect(e.method).toBe(0);
+      await same(await zipEntryFile(zip, e), fx(e.name));
+    }
+  });
+
+  it('deflated + ZIP64 headers + folder + UTF-8 names; junk skipped', async () => {
+    const zip = asFile('mixed.zip');
+    const entries = await readZip(zip);
+    expect(entries.map((e) => e.name)).toEqual(['Tema 1/Diseño — 1.mp3', 'Tema 1/Diseño — 1.chapters.vtt', 'Tema 1/Diseño — 1.captions.vtt']);
+    expect(entries[0].method).toBe(8);
+    const src = ['sample.mp3', 'sample.chapters.vtt', 'sample.captions.vtt'];
+    for (let i = 0; i < 3; i++) {
+      const f = await zipEntryFile(zip, entries[i]);
+      expect(f.name).toBe(entries[i].name.split('/').pop());
+      expect(f.size).toBe(entries[i].size);
+      await same(f, fx(src[i]));
+    }
+  });
+
+  it('rejects a file that is not a zip', async () => {
+    await expect(readZip(asFile('sample.mp3'))).rejects.toThrow('Not a zip');
+  });
+});
+
+describe('namedFromZip → groupFiles', () => {
+  it('a study zip becomes one media item with its sidecars, grouped under the zip name', async () => {
+    const zip = new File([fx('mixed.zip')], 'Pack.zip');
+    const items = groupFiles(await namedFromZip(zip));
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toBe('Diseño — 1.mp3');
+    expect(items[0].folder).toBe('Pack/Tema 1');
+    expect(items[0].getChaptersVtt).toBeDefined();
+    expect(items[0].getCaptionsVtt).toBeDefined();
+    const media = await items[0].getFile();
+    expect(media.type).toBe('audio/mpeg');
+    await same(media, fx('sample.mp3'));
+  });
+});
+
+describe('writeZip', () => {
+  it('round-trips (stored, UTF-8 names, CRC in headers)', async () => {
+    const inputs = [
+      { name: 'Diseño — 1.m4b', data: new Blob([fx('sample.m4b')]) },
+      { name: 'Diseño — 1.chapters.vtt', data: new Blob([fx('sample.chapters.vtt')]) },
+      { name: 'empty.quiz.json', data: new Blob([]) },
+    ];
+    let last = 0;
+    const zip = await writeZip(inputs, (p) => (last = p), new Date(2026, 11, 3, 10, 0, 0));
+    expect(last).toBe(1);
+    const entries = await readZip(zip);
+    expect(entries.map((e) => e.name)).toEqual(inputs.map((i) => i.name));
+    for (let i = 0; i < inputs.length; i++) {
+      const data = new Uint8Array(await inputs[i].data.arrayBuffer());
+      expect(entries[i].method).toBe(0);
+      expect(entries[i].crc).toBe(crc32(data));
+      await same(await zipEntryFile(zip, entries[i]), data);
+    }
+  });
+});

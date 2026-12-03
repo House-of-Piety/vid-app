@@ -65,6 +65,11 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>Put the files in iCloud Drive or OneDrive on the PC (or AirDrop them and save to Files).</li>
           <li>On the iPhone, tap “Open file(s)”, browse to the folder in the Files picker, and select the media file and its .vtt files together.</li>
           <li>If .vtt files are greyed out, use “Pick any file type”.</li>
+          <li>
+            A <b>study .zip</b> (media + .vtt + .quiz.json inside) can be picked on its own: the app reads it in place, no unzipping
+            needed. The ⤓ button on a file saves it with its .vtt and quiz files as one .zip (PC: Save dialog; phone: share sheet → Save
+            to Files). Zips are stored without compression so big videos open instantly.
+          </li>
           <li>For files in OneDrive, make sure they're downloaded (“Keep offline”) or the picker has to fetch them first.</li>
         </ol>
       </section>

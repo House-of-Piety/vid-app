@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "fixtures": "node scripts/make-fixtures.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "fixtures:qr": "node scripts/make-qr-fixtures.mjs"
+    "fixtures:qr": "node scripts/make-qr-fixtures.mjs",
+    "fixtures:zip": "python scripts/make-zip-fixtures.py"
   },
   "dependencies": {
     "jsqr": "^1.4.0",

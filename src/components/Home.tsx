@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FILE_ACCEPT, baseOf, formatBytes, fromFileList, isQuizName, playabilityProblem, type MediaItem } from '../lib/media';
+import { FILE_ACCEPT, baseOf, formatBytes, groupFiles, isQuizName, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
+import { isZipName, namedFromZip, saveFile, zipItem } from '../lib/zipMedia';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
   deleteImported,
@@ -56,6 +57,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<ResumeState | null>(null);
   const [quizzes, setQuizzes] = useState<CachedQuiz[]>([]);
+  const [zipping, setZipping] = useState<{ id: string; p: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const anyInput = useRef<HTMLInputElement>(null);
 
@@ -85,7 +87,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
 
   useEffect(() => {
     if (dropped?.length) {
-      handlePicked(dropped);
+      void handlePicked(dropped);
       onDroppedHandled();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,11 +121,11 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
   }
 
   /** Cache every .quiz.json in a selection, so its Study screen works even without the media. */
-  async function cacheQuizzes(files: File[]): Promise<number> {
+  async function cacheQuizzes(files: NamedFile[]): Promise<number> {
     let n = 0;
     for (const f of files.filter((x) => isQuizName(x.name))) {
       try {
-        await cacheQuiz(await f.text());
+        await cacheQuiz(await (await f.get()).text());
         n++;
       } catch (e) {
         setMessage(`“${f.name}”: ${e instanceof Error ? e.message : e}`);
@@ -133,15 +135,29 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
     return n;
   }
 
-  function handlePicked(list: Iterable<File>) {
-    const files = [...list];
-    const items = fromFileList(files);
+  async function handlePicked(list: Iterable<File>) {
+    const all = [...list];
+    const zips = all.filter((f) => isZipName(f.name));
+    const files = namedFromFiles(all.filter((f) => !isZipName(f.name)));
+    for (const z of zips) {
+      try {
+        files.push(...(await namedFromZip(z)));
+      } catch (e) {
+        setMessage(`“${z.name}”: ${e instanceof Error ? e.message : e}`);
+        return;
+      }
+    }
+    const items = groupFiles(files);
     void cacheQuizzes(files).then((n) => {
       if (n && !items.length) setMessage(n === 1 ? 'Quiz added. Open it under Study.' : `${n} quizzes added. Open them under Study.`);
     });
     if (!items.length) {
       if (files.some((f) => isQuizName(f.name))) return;
-      setMessage('No playable media in the selection. Pick the audio/video file (and its .vtt files) together.');
+      setMessage(
+        zips.length
+          ? 'No playable media inside the zip.'
+          : 'No playable media in the selection. Pick the audio/video file (and its .vtt files) together, or a study .zip.',
+      );
       return;
     }
     setPicked((old) => {
@@ -154,6 +170,32 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
     if (match) onOpen(match);
     else if (items.length === 1) onOpen(items[0]);
   }
+
+  async function saveZip(item: MediaItem) {
+    setZipping({ id: item.id, p: 0 });
+    try {
+      const file = await zipItem(item, (p) => setZipping({ id: item.id, p }));
+      const r = await saveFile(file);
+      if (r === 'downloaded') setMessage(`“${file.name}” downloaded.`);
+      else if (r === 'saved') setMessage(`Saved “${file.name}”.`);
+    } catch (e) {
+      setMessage(`Couldn’t make the zip: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setZipping(null);
+    }
+  }
+
+  const zipButton = (item: MediaItem) => (
+    <button
+      className="icon-btn"
+      aria-label={`Save ${item.name} as zip`}
+      title="Save as zip (with its .vtt and quiz files)"
+      disabled={!!zipping}
+      onClick={() => void saveZip(item)}
+    >
+      {zipping?.id === item.id ? <span className="small">{Math.round(zipping.p * 100)}%</span> : <Icon name="download" />}
+    </button>
+  );
 
   async function keep(item: MediaItem) {
     setImporting({ id: item.id, p: 0 });
@@ -270,7 +312,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
           accept={FILE_ACCEPT}
           hidden
           onChange={(e) => {
-            if (e.target.files) handlePicked(e.target.files);
+            if (e.target.files) void handlePicked(e.target.files);
             e.target.value = '';
           }}
         />
@@ -280,7 +322,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
           multiple
           hidden
           onChange={(e) => {
-            if (e.target.files) handlePicked(e.target.files);
+            if (e.target.files) void handlePicked(e.target.files);
             e.target.value = '';
           }}
         />
@@ -428,6 +470,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
                           {importing?.id === it.id ? `${Math.round(importing.p * 100)}%` : 'Keep in app'}
                         </button>
                       )}
+                      {!problem && zipButton(it)}
                     </li>
                   );
                 })}
@@ -457,6 +500,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
                     {it.files.some((f) => f.role === 'quiz') ? ' · quiz' : ''}
                   </span>
                 </button>
+                {zipButton(importedToMedia(it))}
                 <button className="icon-btn" aria-label={`Delete ${it.name} from app storage`} title="Delete" onClick={() => removeImported(it)}>
                   <Icon name="trash" />
                 </button>
