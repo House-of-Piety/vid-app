@@ -2,7 +2,9 @@
 
 ## Last session
 
-2026-12-03 (later) — Study .zip packs (open in place, Save as zip; study skill writes a stored zip), video keeps playing when leaving the app (PiP button + hidden-audio hand-off), all deployed. Auto-deploy set up: on User's PC `git push` updates both Video-control and vid-app, with a local pre-push hook guarding against personal info. User asked about storing zips in a private GitHub repo reachable only through the app; options explained (token, separate repo, encryption, 100 MB file limit / Releases) and User chose to leave it for now. Nothing verified on a real iPhone yet.
+2026-12-04 — Online packs: new private repo `House-of-Piety/Remote` (clone in a `Remote` folder on User's desktop) for study zips, with `push-packs` to split big zips into parts and push. The app lists and downloads packs from it with a read-only token into Kept in app (`lib/remote.ts`, `OnlinePacks.tsx`). Tested live in node and simulated in desktop Chrome; deployed. User still has to create the token.
+
+Earlier, 2026-12-03 (later) — Study .zip packs (open in place, Save as zip; study skill writes a stored zip), video keeps playing when leaving the app (PiP button + hidden-audio hand-off), all deployed. Auto-deploy set up: on User's PC `git push` updates both Video-control and vid-app, with a local pre-push hook guarding against personal info. User asked about storing zips in a private GitHub repo reachable only through the app; options explained (token, separate repo, encryption, 100 MB file limit / Releases) and User chose to leave it for now. Nothing verified on a real iPhone yet.
 
 Earlier 2026-12-03 — Quiz system designed ([docs/QUIZ.md](docs/QUIZ.md)), `quizmake` / `study` skills written, and quiz phases 1, 2 and 4 built (not deployed yet; live site still `b5b7dcf`). Four commits that day had a personal author e-mail; Video-control's history was rewritten (author/committer → GitHub no-reply) and force-pushed, so any other clone must `git fetch && git reset --hard origin/main`. 2026-11-24: centred app-drawn captions, phone speed panel, pinch zoom — deployed.
 
@@ -10,6 +12,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-04 — Online packs (download study zips from the private Remote repo); Remote repo created with README, push-packs.py/.cmd and Sample.zip.
 - 2026-12-03 — Auto-deploy: `origin` pushes to both Video-control and vid-app; local pre-push hook blocks non-no-reply e-mails and local user paths. Background-play fix deployed (`809f516`).
 - 2026-12-03 — Video keeps playing when you leave the app: PiP button (mini player), auto-PiP on Chrome, hidden-`<audio>` hand-off for the sound on iPhone. Zip feature deployed (`6f24348`).
 - 2026-12-03 — Study .zip packs: open a zip in place (`lib/zip.ts`, `lib/zipMedia.ts`), Save as zip button, Help text, `tests/zip.test.ts`; study skill makes `<name>.zip` (ZIP_STORED).
@@ -28,6 +31,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
+- [ ] Create the fine-grained token for House-of-Piety/Remote (Contents: Read-only) and connect it in the app on PC and iPhone (User). Delete `Sample.zip` from Remote once real packs are there.
+- [x] Remote repo + Online packs in the app (2026-12-04).
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
 - [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
 - [x] Zip feature deployed to vid-app at `6f24348` (2026-12-03).
@@ -48,6 +53,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Needs testing
 
+- [ ] Online packs with a real token: PC (Chrome/Edge) and iPhone; a pack over 90 MiB (split into parts) on both.
 - [ ] iPhone: background audio with screen locked; lock-screen ⏮/⏭ = chapters; AirPods.
 - [ ] iPhone: Keep in app backend (OPFS on Safari 26+, worker fallback before) and reopen after the app is killed.
 - [ ] iPhone: VR — camera QR scan, photo import, phone model, test pattern through the lenses with glasses, head tracking + recenter, gaze dwell, 20+ min wake lock (needs iOS 18.4+ in standalone).
@@ -61,11 +67,13 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending decisions
 
-- Cloud library for zips (parked by User, 2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
+- ~~Cloud library for zips~~ built 2026-12-04 as Online packs (download only, no encryption; Releases ruled out: no CORS). Original note (2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
 - Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Phases 1, 2, 4 built; 3 later, 6 skipped.
 
 ## Risks
 
+- Remote repo only grows (git keeps deleted packs in history); GitHub wants repos well under 5 GB. If it gets too big, make a fresh repo.
+- The token sits in the app's IndexedDB on each device; it can only read Remote. Revoke it on GitHub if a device is lost.
 - Wake Lock doesn't work in home-screen web apps before iOS 18.4 — the screen may dim in VR on older iOS.
 - Files not kept in app can't be reopened automatically on iPhone (platform limit); the app asks to pick them again.
 - Every `git push` of `main` publishes publicly (auto-deploy); keep personal information out of commits and docs.
@@ -79,6 +87,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - Live site: https://house-of-piety.github.io/vid-app/
 - Deploy repo (public): https://github.com/House-of-Piety/vid-app — remote `pages`.
 - Dev + docs repo (private): https://github.com/House-of-Piety/Video-control — remote `origin`.
+- Study packs repo (private): https://github.com/House-of-Piety/Remote — local clone in a `Remote` folder on User's desktop.
 - Workflow: [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
 - Architecture, decisions, browser-support findings: [CLAUDE.md](CLAUDE.md). Current state: [ACTIVE_CONTEXT.md](ACTIVE_CONTEXT.md). How to run/deploy: [README.md](README.md).
 - VR module (reusable, self-contained): `src/vr/`.

@@ -1,4 +1,4 @@
-# Active context — 2026-12-03
+# Active context — 2026-12-04
 
 ## What's live
 
@@ -20,6 +20,8 @@
 - Quiz phases 1, 2, 4 (2026-12-03): `.quiz.json` sidecar + IndexedDB cache, Study screen (random / due / all / mistakes, Leitner), questions during playback. `npm test`: 83 tests pass after the zip work (2026-12-03).
 - VR remote: simulated gamepad in Chrome — buttons, stick, chapter jumps, play/pause, HUD navigation to Exit VR. Default phone = iPhone 13 Pro on a fresh install.
 
+- Online packs (2026-12-04): live test lists the private Remote repo and downloads Sample.zip byte-exact and joins parts (node, gh token). In desktop Chrome: real API call with a made-up token shows the "token not accepted" message (CORS fine); with GitHub's answers simulated, a 2-part pack downloaded, joined in OPFS, kept with chapters + captions, played; temp file removed.
+
 ## Not verified (to check)
 
 - Everything on a real iPhone: install to home screen, airplane-mode cold start, Files picker with .vtt, background audio, lock-screen chapter buttons, AirPods, OPFS backend actually chosen, motion permission + head tracking, wake lock in standalone, VR frame rate (target 60 fps on iPhone 13 Pro), camera QR scan. Checklist: [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md).
@@ -27,6 +29,7 @@
 - "Open folder" on Edge with a real folder (the persisted-handle reopen flow wasn't clicked through).
 - A real VR Box remote (only a simulated gamepad was used); real embedded-subtitle MP4 on iPhone.
 - Background play of video on a real iPhone (only simulated in desktop Chrome) and the PiP button (the browser pane has no PiP).
+- Online packs with User's real token (needs User to make it) and on iPhone (Safari < 26 joins in memory).
 - Study .zip on iPhone/Android (only desktop Chrome checked: zip opened, played with chapters + captions, Keep in app from the zip, Save-as-zip contents).
 - Quiz on a real iPhone (file picking with `.quiz.json`, overlay, Keep in app with a quiz).
 - Lens correctness through real Cardboard lenses (only the maths is tested).
@@ -45,6 +48,7 @@
 
 ## Next steps, in order
 
+1. User makes a fine-grained token (House-of-Piety/Remote, Contents: Read-only; steps in the Remote README) and connects it in the app on PC and iPhone.
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
 2. User tests on the iPhone: study .zip, and leaving the app during a video (sound continues, PiP).
 3. Fix whatever the iPhone test finds; `git push` (deploys automatically).

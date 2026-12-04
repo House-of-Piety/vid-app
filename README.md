@@ -79,6 +79,10 @@ Pages setup (already done): vid-app is public, **Settings → Pages → Source**
 
 A `.zip` with the media and its `.vtt` / `.quiz.json` files inside can be opened directly (Open file(s), drag-and-drop, or inside an opened folder); nothing is unpacked. The ⤓ button on a file saves it with its sidecars as one `.zip`. Zips should be made without compression (the `study` skill does this) so videos play straight from the zip.
 
+### Online packs (private GitHub repo)
+
+Study zips can live in the private repo [House-of-Piety/Remote](https://github.com/House-of-Piety/Remote) (local clone: a `Remote` folder on User's PC desktop). Copy zips into that folder and run `push-packs.cmd`; zips over 90 MiB are pushed as `.zip.001`, `.002` … parts (GitHub refuses files over 100 MB). In the app: **Online packs → Connect a repo**, enter `House-of-Piety/Remote` and a fine-grained token with **Contents: Read-only** on that repo only (how to make one: the Remote repo's README). Each pack downloads straight into Kept in app. The app only reads the repo; it never uploads.
+
 ## Quizzes
 
 A `<name>.quiz.json` next to the media adds flashcards and multiple-choice questions tied to chapters: a Study screen and optional questions during playback. Design and status: [docs/QUIZ.md](docs/QUIZ.md). The files are made by the Claude skills in [skills/quizmake/](skills/quizmake/SKILL.md) and [skills/study/](skills/study/SKILL.md).
