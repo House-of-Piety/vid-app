@@ -28,6 +28,7 @@
 - Live site with the network actually off (only the local preview was tested offline).
 - "Open folder" on Edge with a real folder (the persisted-handle reopen flow wasn't clicked through).
 - A real VR Box remote (only a simulated gamepad was used); real embedded-subtitle MP4 on iPhone.
+- iPhone (User, 2026-12-04): sound keeps playing when leaving from fullscreen; PiP doesn't work in the Home Screen app (Apple limit, now explained in the app). Still to check: leaving from inline playback (not fullscreen), and PiP in a Safari tab.
 - Background play of video on a real iPhone (only simulated in desktop Chrome) and the PiP button (the browser pane has no PiP).
 - Online packs with User's real token (needs User to make it) and on iPhone (Safari < 26 joins in memory).
 - Study .zip on iPhone/Android (only desktop Chrome checked: zip opened, played with chapters + captions, Keep in app from the zip, Save-as-zip contents).
