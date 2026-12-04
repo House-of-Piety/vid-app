@@ -74,6 +74,12 @@ export function Help({ onClose }: { onClose: () => void }) {
             needed. The ⤓ button on a file saves it with its .vtt and quiz files as one .zip (PC: Save dialog; phone: share sheet → Save
             to Files). Zips are stored without compression so big videos open instantly.
           </li>
+          <li>
+            <b>Online packs:</b> study zips can also live in a private GitHub repo. Tap “Connect a repo”, enter it as owner/name and
+            paste a fine-grained token that can only read that repo (Contents: Read-only). The token stays on this device. Each pack
+            downloads straight into Kept in app, so it works offline afterwards. Big zips stored as .001/.002 parts are joined
+            automatically. The app only downloads; it never uploads anything.
+          </li>
           <li>For files in OneDrive, make sure they're downloaded (“Keep offline”) or the picker has to fetch them first.</li>
         </ol>
       </section>

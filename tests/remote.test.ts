@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { downloadPack, listPacks, packsFromTree, validRepo, type TreeEntry } from '../src/lib/remote';
+import { readZip } from '../src/lib/zip';
+
+const blob = (path: string, size = 10, sha = `sha-${path}`): TreeEntry => ({ path, type: 'blob', sha, size });
+
+describe('packsFromTree', () => {
+  it('lists zips, joins complete split zips in order, skips the rest', () => {
+    const packs = packsFromTree([
+      blob('README.md'),
+      blob('push-packs.py'),
+      { path: 'Tema 2', type: 'tree', sha: 't' },
+      blob('Tema 2/Big.zip.002', 5),
+      blob('Tema 2/Big.zip.001', 90),
+      blob('Tema 2/Small.zip', 7),
+      blob('Gap.zip.001'),
+      blob('Gap.zip.003'), // .002 missing: incomplete upload, not listed
+      blob('NoFirst.zip.002'),
+      blob('A.ZIP', 3),
+      blob('notes.zip.txt'),
+    ]);
+    expect(packs.map((p) => p.path)).toEqual(['A.ZIP', 'Tema 2/Big.zip', 'Tema 2/Small.zip']);
+    const big = packs[1];
+    expect(big.name).toBe('Big.zip');
+    expect(big.folder).toBe('Tema 2');
+    expect(big.size).toBe(95);
+    expect(big.parts.map((p) => p.path)).toEqual(['Tema 2/Big.zip.001', 'Tema 2/Big.zip.002']);
+    expect(big.version).toBe('sha-Tema 2/Big.zip.001,sha-Tema 2/Big.zip.002');
+    expect(packs[0].folder).toBe('');
+  });
+
+  it('a whole zip wins over leftover parts of the same name', () => {
+    const packs = packsFromTree([blob('X.zip', 4), blob('X.zip.001', 2)]);
+    expect(packs).toHaveLength(1);
+    expect(packs[0].parts).toHaveLength(1);
+  });
+
+  it('validRepo', () => {
+    expect(validRepo('House-of-Piety/Remote')).toBe(true);
+    expect(validRepo(' a.b/c_d ')).toBe(true);
+    expect(validRepo('Remote')).toBe(false);
+    expect(validRepo('https://github.com/a/b')).toBe(false);
+  });
+});
+
+// Live check against the real repo; runs only with REMOTE_TEST_TOKEN (and optionally REMOTE_TEST_REPO) set.
+const token = process.env.REMOTE_TEST_TOKEN;
+describe.skipIf(!token)('GitHub repo (live)', () => {
+  const cfg = { repo: process.env.REMOTE_TEST_REPO ?? 'House-of-Piety/Remote', token: token! };
+  it('lists Sample.zip and downloads it byte-exact', async () => {
+    const packs = await listPacks(cfg);
+    const sample = packs.find((p) => p.path === 'Sample.zip');
+    expect(sample).toBeDefined();
+    let last = 0;
+    const file = await downloadPack(cfg, sample!, (p) => (last = p));
+    expect(last).toBe(1);
+    expect(Buffer.from(await file.arrayBuffer()).equals(readFileSync(new URL('./fixtures/study.zip', import.meta.url)))).toBe(true);
+    expect((await readZip(file)).map((e) => e.name)).toContain('sample.m4b');
+  });
+
+  it('joins parts in order (the same blob twice → twice the bytes)', async () => {
+    const sample = (await listPacks(cfg)).find((p) => p.path === 'Sample.zip')!;
+    const two = { ...sample, size: sample.size * 2, parts: [sample.parts[0], sample.parts[0]] };
+    const file = await downloadPack(cfg, two);
+    const one = readFileSync(new URL('./fixtures/study.zip', import.meta.url));
+    expect(Buffer.from(await file.arrayBuffer()).equals(Buffer.concat([one, one]))).toBe(true);
+  });
+
+  it('a bad token gives a clear message', async () => {
+    await expect(listPacks({ ...cfg, token: 'nope' })).rejects.toThrow(/didn’t accept the token/);
+  });
+});

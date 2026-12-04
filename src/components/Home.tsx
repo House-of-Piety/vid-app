@@ -19,6 +19,7 @@ import { normalizeName } from '../lib/resume';
 import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
+import { OnlinePacks } from './OnlinePacks';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
 import { parseQuiz } from '../lib/quiz/parse';
 import type { Quiz } from '../lib/quiz/types';
@@ -208,6 +209,25 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
       setImporting(null);
       await refresh();
     }
+  }
+
+  /** A downloaded study zip → every media file in it kept in app (already kept ones skipped), quizzes cached. */
+  async function keepZip(zip: File, onProgress: (p: number) => void): Promise<number> {
+    const files = await namedFromZip(zip);
+    await cacheQuizzes(files);
+    const items = groupFiles(files);
+    if (!items.length && !files.some((f) => isQuizName(f.name))) throw new Error('no playable media inside the zip');
+    const kept = await listImported();
+    const todo = items.filter((it) => !kept.some((k) => sameFile(k, it)));
+    const total = todo.reduce((s, i) => s + i.size, 0) || 1;
+    let done = 0;
+    for (const it of todo) {
+      await importItem(it, (p) => onProgress((done + p * it.size) / total));
+      done += it.size;
+    }
+    onProgress(1);
+    await refresh();
+    return items.length;
   }
 
   async function removeImported(item: ImportedItem) {
@@ -479,6 +499,8 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
           ))}
         </section>
       )}
+
+      <OnlinePacks visible={visible} keepZip={keepZip} onMessage={setMessage} />
 
       <section>
         <h2>Kept in app</h2>
