@@ -67,7 +67,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>If .vtt files are greyed out, use “Pick any file type”.</li>
           <li>
             <b>Leaving the app during a video:</b> the sound keeps playing (lock-screen controls work) and the video picks up from there
-            when you come back. For a floating mini player, tap the picture-in-picture button before you leave.
+            when you come back. For a floating mini player, tap the picture-in-picture button before you leave. On iPhone this only works in a Safari tab: Apple doesn’t allow it in apps added to the Home Screen (the sound still keeps playing there).
           </li>
           <li>
             A <b>study .zip</b> (media + .vtt + .quiz.json inside) can be picked on its own: the app reads it in place, no unzipping

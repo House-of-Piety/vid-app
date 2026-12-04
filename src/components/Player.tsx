@@ -50,6 +50,20 @@ const inPip = (v: HTMLVideoElement | null) =>
 const pipSupported = () =>
   typeof document !== 'undefined' &&
   (!!document.pictureInPictureEnabled || typeof (HTMLVideoElement.prototype as PipVideo).webkitSetPresentationMode === 'function');
+/** Opened from the home screen (installed app) rather than a browser tab. */
+const isStandalone = () =>
+  (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+/**
+ * Whether this video may really go to PiP. iOS home-screen apps expose the PiP API but refuse it
+ * (webkitSupportsPresentationMode('picture-in-picture') = false; WebKit bug 303885, open as of iOS 26.6).
+ */
+const pipAllowed = (v: HTMLVideoElement) => {
+  const w = v as PipVideo;
+  if (typeof w.webkitSupportsPresentationMode === 'function') return w.webkitSupportsPresentationMode('picture-in-picture');
+  return !!document.pictureInPictureEnabled && !v.disablePictureInPicture;
+};
+const PIP_BLOCKED_IOS_APP =
+  'iPhone doesn’t allow picture in picture in apps added to the Home Screen (an Apple limit). Leaving the app keeps the sound playing instead. For a floating mini player, open the site in a Safari tab (files kept in the app aren’t shared with Safari).';
 
 /** Reset a cue's geometry to the movie default (bottom line, centred, full width). */
 function centreCue(c: TextTrackCue) {
@@ -113,6 +127,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const [speedOpen, setSpeedOpen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [toast, setToast] = useState<{ at: number } | null>(null);
+  const [pipNote, setPipNote] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [vr, setVr] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -517,16 +532,25 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const togglePip = useCallback(async () => {
     const v = (videoElRef.current ?? mediaRef.current) as PipVideo | null;
     if (!v) return;
+    if (!inPip(v) && !pipAllowed(v)) {
+      setPipNote(ios && isStandalone() ? PIP_BLOCKED_IOS_APP : 'This browser doesn’t allow picture in picture for this video.');
+      return;
+    }
     try {
       if (inPip(v)) {
         if (document.pictureInPictureElement) await document.exitPictureInPicture();
         else v.webkitSetPresentationMode?.('inline');
-      } else if (document.pictureInPictureEnabled && v.requestPictureInPicture) await v.requestPictureInPicture();
-      else v.webkitSetPresentationMode?.('picture-in-picture');
-    } catch {
-      /* refused (no video frame yet, or not allowed) */
+      } else if (typeof v.webkitSetPresentationMode === 'function') {
+        // WebKit: its own call is the reliable one on iPhone; check that the mode really changed.
+        v.webkitSetPresentationMode('picture-in-picture');
+        window.setTimeout(() => {
+          if (!inPip(v)) setPipNote(ios && isStandalone() ? PIP_BLOCKED_IOS_APP : 'Picture in picture didn’t start. Start the video first, then try again.');
+        }, 1500);
+      } else await v.requestPictureInPicture();
+    } catch (e) {
+      setPipNote(`Picture in picture didn’t start${e instanceof Error && e.message ? ` (${e.message})` : ''}. Start the video first, then try again.`);
     }
-  }, []);
+  }, [ios]);
 
   /** Hand playback to the hidden <audio> (same file, same position). Returns true if it took over. */
   const toBackgroundAudio = useCallback(() => {
@@ -963,6 +987,12 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     return () => window.clearTimeout(id);
   }, [tapFlash]);
 
+  useEffect(() => {
+    if (!pipNote) return;
+    const id = window.setTimeout(() => setPipNote(null), 12000);
+    return () => window.clearTimeout(id);
+  }, [pipNote]);
+
   // toast auto-dismiss
   useEffect(() => {
     if (!toast) return;
@@ -1226,7 +1256,15 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
         )}
       </div>
 
-      {toast && (
+      {pipNote && (
+        <div className="toast" role="status">
+          <span>{pipNote}</span>
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => setPipNote(null)}>
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
+      {!pipNote && toast && (
         <div className="toast" role="status">
           <span>
             Resumed at {formatTime(toast.at)}
