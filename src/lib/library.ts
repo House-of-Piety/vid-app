@@ -63,7 +63,7 @@ export async function scanFolder(dir: FileSystemDirectoryHandle, maxDepth = 8): 
           }
           continue;
         }
-        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json')) continue;
+        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json') && !lower.endsWith('.pdf')) continue;
         const file = await fh.getFile();
         found.push({ name: entry.name, folder: path, size: file.size, get: () => fh.getFile() });
       }

@@ -9,6 +9,7 @@ import { displayTitle, drawCover, hashHue } from '../lib/cover';
 import { Icon } from './Icons';
 import { SeekBar } from './SeekBar';
 import { ChaptersPanel } from './ChaptersPanel';
+import { ReadAlong } from './ReadAlong';
 import { VRHost } from './VRHost';
 import { QuizOverlay, type QuizPrompt } from './QuizOverlay';
 import { cacheQuiz, getSettings, loadProgress, saveSettings } from '../lib/quiz/store';
@@ -26,6 +27,9 @@ interface Props {
 }
 
 const MODE_LABEL: Record<PlaybackMode, string> = { off: 'Off', end: 'End of chapter', checkpoints: 'Checkpoints' };
+
+/** Same query as the CSS: text panel below the player (portrait / narrow) instead of beside it. */
+const STACKED = '(max-aspect-ratio: 1/1)';
 
 const SOURCE_LABEL: Record<ChapterSource, string> = {
   vtt: 'from .chapters.vtt',
@@ -124,6 +128,20 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const [muted, setMuted] = useState(false);
   const [showRemaining, setShowRemaining] = useState(false);
   const [panel, setPanel] = useState(false);
+  // Read along: the media's <name>.pdf beside the player. On/off and the divider are remembered for all files.
+  const [reading, setReading] = useState(() => localStorage.getItem('readAlong') === '1');
+  const readOpen = reading && !!item.getPdf;
+  const [split, setSplit] = useState(() => ({
+    w: Number(localStorage.getItem('readSplitW')) || 0.42,
+    h: Number(localStorage.getItem('readSplitH')) || 0.55,
+  }));
+  const toggleReading = useCallback(() => {
+    setReading((r) => {
+      localStorage.setItem('readAlong', r ? '0' : '1');
+      return !r;
+    });
+  }, []);
+  const chapterTitles = useMemo(() => chapters.map((c) => c.title), [chapters]);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [toast, setToast] = useState<{ at: number } | null>(null);
@@ -766,6 +784,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       if (promptRef.current) return; // the question card has its own keys
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      // In the read-along panel the up/down/page keys scroll the text.
+      if (t.closest('.reader') && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) return;
       const el = mediaRef.current;
       let handled = true;
       switch (e.key) {
@@ -808,6 +828,10 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
         case 'C':
           setPanel((p) => !p);
           break;
+        case 't':
+        case 'T':
+          if (item.getPdf) toggleReading();
+          break;
         case 'Escape':
           if (panel || speedOpen) {
             setPanel(false);
@@ -825,7 +849,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [vr, ios, isVideo, panel, speedOpen, toast, togglePlay, prevChapter, nextChapter, skip, changeVolume, setSpeed, toggleFullscreen, toggleMute, poke]);
+  }, [vr, ios, isVideo, panel, speedOpen, toast, item, toggleReading, togglePlay, prevChapter, nextChapter, skip, changeVolume, setSpeed, toggleFullscreen, toggleMute, poke]);
 
   // ---------- touch: double-tap left/right third ----------
   const lastTap = useRef<{ t: number; zone: number }>({ t: 0, zone: -1 });
@@ -1026,7 +1050,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   return (
     <div
       ref={rootRef}
-      className={`player ${isVideo ? 'is-video' : 'is-audio'} ${hidden ? 'chrome-hidden' : ''}`}
+      className={`player ${isVideo ? 'is-video' : 'is-audio'} ${hidden ? 'chrome-hidden' : ''} ${readOpen ? 'reading' : ''}`}
+      style={readOpen ? ({ '--read-w': `${split.w * 100}vw`, '--read-h': `${split.h * 100}dvh` } as React.CSSProperties) : undefined}
       onPointerMove={(e) => e.pointerType === 'mouse' && poke()}
     >
       <header className="player-top">
@@ -1430,6 +1455,17 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             <button className={`icon-btn ${panel ? 'on' : ''}`} onClick={() => setPanel((p) => !p)} aria-label="Chapters" title="Chapters (C)">
               <Icon name="chapters" />
             </button>
+            {item.getPdf && (
+              <button
+                className={`icon-btn ${readOpen ? 'on' : ''}`}
+                onClick={toggleReading}
+                aria-pressed={readOpen}
+                aria-label="Read along"
+                title="Read along: show the text (T)"
+              >
+                <Icon name="read" />
+              </button>
+            )}
             {isVideo && pipSupported() && (
               <button
                 className={`icon-btn ${pip ? 'on' : ''}`}
@@ -1449,6 +1485,35 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           </div>
         </div>
       </div>
+
+      {readOpen && item.getPdf && (
+        <div className="reader-wrap">
+          <div
+            className="reader-split"
+            role="separator"
+            aria-label="Drag to resize the text panel"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              e.stopPropagation();
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const r = rootRef.current?.getBoundingClientRect();
+              if (!r) return;
+              const clamp = (v: number) => Math.min(0.8, Math.max(0.2, v));
+              if (window.matchMedia(STACKED).matches) setSplit((s) => ({ ...s, h: clamp((r.bottom - e.clientY) / r.height) }));
+              else setSplit((s) => ({ ...s, w: clamp((r.right - e.clientX) / r.width) }));
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              localStorage.setItem('readSplitW', String(split.w));
+              localStorage.setItem('readSplitH', String(split.h));
+            }}
+          />
+          <ReadAlong getPdf={item.getPdf} docKey={item.id} chapterTitles={chapterTitles} chapterIdx={chapterIdx} onClose={toggleReading} />
+        </div>
+      )}
 
       <ChaptersPanel
         open={panel}

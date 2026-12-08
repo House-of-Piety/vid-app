@@ -477,6 +477,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
                           {it.getChaptersVtt ? ' · chapters.vtt' : ''}
                           {it.getCaptionsVtt ? ' · captions' : ''}
                           {it.getQuizJson ? ' · quiz' : ''}
+                          {it.getPdf ? ' · text' : ''}
                           {problem ? ` · ${problem}` : ''}
                         </span>
                       </button>

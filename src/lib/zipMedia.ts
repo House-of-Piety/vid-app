@@ -4,7 +4,7 @@ import { readZip, writeZip, zipEntryFile, type ZipInput } from './zip';
 
 export const isZipName = (name: string) => extOf(name) === 'zip';
 
-const wanted = (name: string) => isMediaName(name) || /\.(vtt|quiz\.json)$/i.test(name);
+const wanted = (name: string) => isMediaName(name) || /\.(vtt|quiz\.json|pdf)$/i.test(name);
 
 /**
  * The media and sidecar files inside a zip, as NamedFiles. Nothing is unpacked
@@ -19,7 +19,8 @@ export async function namedFromZip(zip: Blob & { name: string }, folder = ''): P
     .map((e) => {
       const parts = e.name.split('/');
       const name = parts.pop()!;
-      const type = isMediaName(name) ? mimeOf(name) : name.toLowerCase().endsWith('.vtt') ? 'text/vtt' : 'application/json';
+      const lower = name.toLowerCase();
+      const type = isMediaName(name) ? mimeOf(name) : lower.endsWith('.vtt') ? 'text/vtt' : lower.endsWith('.pdf') ? 'application/pdf' : 'application/json';
       return {
         name,
         folder: [zipFolder, ...parts].filter(Boolean).join('/'),
@@ -37,6 +38,7 @@ async function itemFiles(item: MediaItem): Promise<ZipInput[]> {
     [item.getChaptersVtt, '.chapters.vtt'],
     [item.getCaptionsVtt, '.captions.vtt'],
     [item.getQuizJson, '.quiz.json'],
+    [item.getPdf, '.pdf'],
   ];
   for (const [get, suffix] of side) if (get) out.push({ name: base + suffix, data: await get() });
   return out;

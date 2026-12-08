@@ -10,7 +10,7 @@ import { idbDelete, idbGet, idbGetAll, idbPut } from './idb';
 import { kindOf, extOf, type MediaItem } from './media';
 
 export type Backend = 'opfs' | 'opfs-worker' | 'idb';
-type Role = 'media' | 'chapters' | 'captions' | 'quiz';
+type Role = 'media' | 'chapters' | 'captions' | 'quiz' | 'pdf';
 
 export interface ImportedFile {
   role: Role;
@@ -126,6 +126,7 @@ export async function importItem(media: MediaItem, onProgress?: (p: number) => v
   if (media.getChaptersVtt) parts.push({ role: 'chapters', file: await media.getChaptersVtt() });
   if (media.getCaptionsVtt) parts.push({ role: 'captions', file: await media.getCaptionsVtt() });
   if (media.getQuizJson) parts.push({ role: 'quiz', file: await media.getQuizJson() });
+  if (media.getPdf) parts.push({ role: 'pdf', file: await media.getPdf() });
   const total = parts.reduce((s, p) => s + p.file.size, 0) || 1;
   let done = 0;
   try {
@@ -191,6 +192,7 @@ export function importedToMedia(item: ImportedItem): MediaItem {
     getChaptersVtt: has('chapters') ? () => readOne(item, 'chapters') : undefined,
     getCaptionsVtt: has('captions') ? () => readOne(item, 'captions') : undefined,
     getQuizJson: has('quiz') ? () => readOne(item, 'quiz') : undefined,
+    getPdf: has('pdf') ? () => readOne(item, 'pdf') : undefined,
     importedId: item.id,
   };
 }

@@ -80,3 +80,23 @@ describe('writeZip', () => {
     }
   });
 });
+
+describe('read-along PDF sidecar', () => {
+  const nf = (name: string, folder = '') => ({ name, folder, size: 1, get: async () => new File(['x'], name) });
+  it('<name>.pdf attaches to the media with the same base name (case-insensitive, same folder)', () => {
+    const items = groupFiles([nf('Tema 1.mp4'), nf('tema 1.PDF'), nf('Tema 2.m4b'), nf('Tema 2.pdf', 'other')]);
+    expect(items.find((i) => i.name === 'Tema 1.mp4')?.getPdf).toBeDefined();
+    expect(items.find((i) => i.name === 'Tema 2.m4b')?.getPdf).toBeUndefined();
+  });
+  it('travels through a zip written by Save as zip', async () => {
+    const zip = await writeZip([
+      { name: 'Tema 1.m4b', data: new Blob([fx('sample.m4b')]) },
+      { name: 'Tema 1.pdf', data: new Blob(['%PDF-1.4 test']) },
+    ]);
+    const items = groupFiles(await namedFromZip(new File([zip], 'Pack.zip')));
+    expect(items).toHaveLength(1);
+    const pdf = await items[0].getPdf!();
+    expect(pdf.type).toBe('application/pdf');
+    expect(await pdf.text()).toBe('%PDF-1.4 test');
+  });
+});

@@ -15,6 +15,8 @@ export interface MediaItem {
   getCaptionsVtt?: () => Promise<File>;
   /** `<name>.quiz.json` sidecar (docs/QUIZ.md). */
   getQuizJson?: () => Promise<File>;
+  /** `<name>.pdf` sidecar: the narrated text, shown in the read-along panel. */
+  getPdf?: () => Promise<File>;
   /** Set when the item comes from app storage ("Keep in app"). */
   importedId?: string;
 }
@@ -23,7 +25,7 @@ export const AUDIO_EXTS = ['m4b', 'm4a', 'mp3', 'aac', 'wav', 'ogg', 'oga', 'opu
 export const VIDEO_EXTS = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv'];
 export const MEDIA_EXTS = [...AUDIO_EXTS, ...VIDEO_EXTS];
 
-/** `accept` for file inputs: media plus .vtt and .quiz.json sidecars. */
+/** `accept` for file inputs: media plus .vtt, .quiz.json and .pdf sidecars. */
 export const FILE_ACCEPT = [
   'audio/*',
   'video/*',
@@ -32,6 +34,8 @@ export const FILE_ACCEPT = [
   'text/vtt',
   '.json',
   'application/json',
+  '.pdf',
+  'application/pdf',
   '.zip',
   'application/zip',
   'application/x-zip-compressed',
@@ -114,15 +118,17 @@ export interface NamedFile {
   get: () => Promise<File>;
 }
 
-/** Group media with their `<name>.chapters.vtt` / `<name>.captions.vtt` / `<name>.quiz.json` sidecars (same folder, same base). */
+/** Group media with their `<name>.chapters.vtt` / `<name>.captions.vtt` / `<name>.quiz.json` / `<name>.pdf` sidecars (same folder, same base). */
 export function groupFiles(files: NamedFile[]): MediaItem[] {
   const key = (folder: string, base: string) => `${folder}\u0000${base.toLowerCase()}`;
   const chapters = new Map<string, NamedFile>();
   const captions = new Map<string, NamedFile>();
   const quizzes = new Map<string, NamedFile>();
+  const pdfs = new Map<string, NamedFile>();
   for (const f of files) {
     const lower = f.name.toLowerCase();
     if (lower.endsWith('.quiz.json')) quizzes.set(key(f.folder, baseOf(f.name)), f);
+    else if (isPdfName(f.name)) pdfs.set(key(f.folder, baseOf(f.name)), f);
     else if (lower.endsWith('.chapters.vtt')) chapters.set(key(f.folder, baseOf(f.name)), f);
     else if (lower.endsWith('.captions.vtt') || lower.endsWith('.subtitles.vtt')) captions.set(key(f.folder, baseOf(f.name)), f);
   }
@@ -141,6 +147,7 @@ export function groupFiles(files: NamedFile[]): MediaItem[] {
     const ch = chapters.get(k);
     const cap = captions.get(k);
     const quiz = quizzes.get(k);
+    const pdf = pdfs.get(k);
     items.push({
       id: `${f.folder}/${f.name}`,
       name: f.name,
@@ -152,6 +159,7 @@ export function groupFiles(files: NamedFile[]): MediaItem[] {
       getChaptersVtt: ch?.get,
       getCaptionsVtt: cap?.get,
       getQuizJson: quiz?.get,
+      getPdf: pdf?.get,
     });
   }
   return items.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -182,3 +190,4 @@ export function formatBytes(n: number): string {
 }
 
 export const isQuizName = (name: string) => name.toLowerCase().endsWith('.quiz.json');
+export const isPdfName = (name: string) => extOf(name) === 'pdf';
