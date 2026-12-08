@@ -220,6 +220,13 @@ export async function deleteImported(item: ImportedItem) {
   await idbDelete('imports', item.id);
 }
 
+/** Delete everything kept in app storage (and anything left over in its OPFS folder). */
+export async function deleteAllImported() {
+  for (const it of await listImported()) await deleteImported(it);
+  const root = await opfsRoot();
+  await root?.removeEntry(ROOT, { recursive: true }).catch(() => undefined);
+}
+
 export async function listImported(): Promise<ImportedItem[]> {
   try {
     return (await idbGetAll<ImportedItem>('imports')).sort((a, b) => b.addedAt - a.addedAt);

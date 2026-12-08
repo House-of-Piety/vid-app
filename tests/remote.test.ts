@@ -60,6 +60,18 @@ describe('packsFromTree', () => {
     expect(f.size).toBe(112);
   });
 
+  it('"X.zip" next to folder "X" is one pack: the folder, with the zip attached', () => {
+    const packs = packsFromTree([
+      blob('H/Tema 4/Tema 4.mp4', 30),
+      blob('H/Tema 4.zip.001', 90),
+      blob('H/Tema 4.zip.002', 10),
+      blob('H/Other.zip', 5),
+    ]);
+    expect(packs.map((p) => `${p.kind}:${p.path}`)).toEqual(['zip:H/Other.zip', 'folder:H/Tema 4']);
+    expect(packs[1].zip).toEqual({ name: 'Tema 4.zip', size: 100, parts: [expect.objectContaining({ path: 'H/Tema 4.zip.001' }), expect.objectContaining({ path: 'H/Tema 4.zip.002' })] });
+    expect(packs[0].zip).toBeUndefined();
+  });
+
   it('validRepo', () => {
     expect(validRepo('House-of-Piety/Remote')).toBe(true);
     expect(validRepo(' a.b/c_d ')).toBe(true);

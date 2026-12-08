@@ -3,6 +3,7 @@ import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQu
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
+  deleteAllImported,
   deleteImported,
   detectBackend,
   importDoc,
@@ -276,6 +277,14 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     if (!confirm(`Delete “${item.name}” from app storage? Your saved position is kept.`)) return;
     await deleteImported(item);
     await refresh();
+  }
+
+  async function removeAllKept() {
+    const size = imported.reduce((s, i) => s + i.files.reduce((t, f) => t + f.size, 0), 0);
+    if (!confirm(`Delete everything kept in the app (${imported.length} files, ${formatBytes(size)})? This can't be undone; the original files and zips aren't touched. Saved positions and quiz progress are kept.`)) return;
+    await deleteAllImported();
+    await refresh();
+    setMessage('Everything kept in the app was deleted.');
   }
 
   async function removeKeptPack(title: string, items: ImportedItem[], packQuizzes: CachedQuiz[]) {
@@ -651,7 +660,14 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       />
 
       <section>
-        <h2>Kept in app</h2>
+        <h2>
+          Kept in app
+          {imported.length > 0 && (
+            <button className="linkish small" onClick={() => void removeAllKept()}>
+              Delete all
+            </button>
+          )}
+        </h2>
         {imported.length === 0 ? (
           <p className="muted small">
             Nothing kept yet. Use “Keep in app” on a pack to copy it (video, audio, text, quiz) into app storage, so it opens with

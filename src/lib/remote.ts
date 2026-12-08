@@ -62,6 +62,8 @@ export interface RemotePack {
   parts: RemotePart[];
   /** Folder packs: the files in it. */
   files: RemoteFile[];
+  /** Folder packs: the same pack as one zip next to the folder ("<folder>.zip"), when there is one. */
+  zip?: { name: string; size: number; parts: RemotePart[] };
   /** Changes whenever the content changes (joined blob SHAs). */
   version: string;
 }
@@ -130,7 +132,17 @@ export function packsFromTree(tree: TreeEntry[]): RemotePack[] {
       version: files.map((f) => f.version).join(';'),
     });
   }
-  return packs.sort((a, b) => a.path.localeCompare(b.path));
+  // "X.zip" next to folder "X" is the same pack: show it once, as the folder, with the zip attached.
+  const zips = new Map(packs.filter((p) => p.kind === 'zip').map((p) => [p.path.toLowerCase(), p]));
+  const paired = new Set<RemotePack>();
+  for (const p of packs) {
+    if (p.kind !== 'folder') continue;
+    const z = zips.get(`${p.path}.zip`.toLowerCase());
+    if (!z) continue;
+    p.zip = { name: z.name, size: z.size, parts: z.parts };
+    paired.add(z);
+  }
+  return packs.filter((p) => !paired.has(p)).sort((a, b) => a.path.localeCompare(b.path));
 }
 
 export const validRepo = (s: string) => /^[\w.-]+\/[\w.-]+$/.test(s.trim());

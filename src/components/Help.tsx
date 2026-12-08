@@ -88,7 +88,7 @@ export function Help({ onClose }: { onClose: () => void }) {
             <b>Online packs:</b> study packs can also live in a private GitHub repo. Tap “Connect a repo”, enter it as owner/name and
             paste a fine-grained token that can only read that repo (Contents: Read-only). The token stays on this device. Each pack
             shows its files without downloading anything: tap one to open it online (only that file is downloaded, until you close the
-            app), or “Keep in app” to download the whole pack so it works offline. When a file of a kept pack changes on GitHub (say a
+            app), or “Keep in app” to download the whole pack so it works offline. The download button next to a pack saves it as one zip to your device instead. When a file of a kept pack changes on GitHub (say a
             corrected PDF), the pack shows “Update”, which downloads just the changed files. Big files stored as .001/.002 parts are
             joined automatically. The app only downloads; it never uploads anything.
           </li>
@@ -102,7 +102,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           On iPhone, the app can't reopen a file from Files by itself. “Keep in app” copies the file (and its .vtt files) into the app's
           private storage, so it reopens with one tap, even offline and after iOS closes the app. A pack (a zip or folder) is kept as one
           folder, its files labelled Video, Audio, Text, Quiz and Practice; the bin next to the pack deletes all of it, the bin on a row only
-          that file. Files that aren't kept show “Pick the file again to resume” in the Continue list; once you pick the file, it jumps
+          that file, and “Delete all” empties it. Files that aren't kept show “Pick the file again to resume” in the Continue list; once you pick the file, it jumps
           straight to your saved spot.
         </p>
       </section>

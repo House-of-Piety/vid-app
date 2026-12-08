@@ -30,6 +30,7 @@ import {
   type RemotePack,
 } from '../lib/remote';
 import { cacheQuiz } from '../lib/quiz/store';
+import { saveFile } from '../lib/zipMedia';
 import type { Quiz } from '../lib/quiz/types';
 import { Icon } from './Icons';
 import { PackView, sidecarList, type PackRow } from './PackView';
@@ -386,6 +387,25 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     }
   }
 
+  /** The pack as one zip file, saved to the device (Files / Downloads), not into the app. */
+  async function saveZip() {
+    if (!pack.zip) return;
+    setBusy({ key: pack.path, label: 'Downloading zip', p: 0 });
+    try {
+      const file = await downloadPack(cfg, { ...pack, kind: 'zip', name: pack.zip.name, size: pack.zip.size, parts: pack.zip.parts }, (p) =>
+        setBusy({ key: pack.path, label: 'Downloading zip', p }),
+      );
+      const r = await saveFile(file);
+      if (r === 'downloaded') onMessage(`“${file.name}” downloaded.`);
+      else if (r === 'saved') onMessage(`Saved “${file.name}”.`);
+    } catch (e) {
+      onMessage(`Couldn’t download the zip: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      await clearRemoteTemp();
+      setBusy(null);
+    }
+  }
+
   async function keepAll() {
     setBusy({ key: pack.path, label: 'Downloading', p: 0 });
     try {
@@ -510,6 +530,17 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
           {changed.length > 0 && (
             <button className="btn small-btn primary" disabled={!!busy} onClick={() => void update()} title={`Download only: ${changed.map((f) => f.name).join(', ')}`}>
               Update ({changed.length})
+            </button>
+          )}
+          {pack.zip && (
+            <button
+              className="icon-btn"
+              disabled={!!busy}
+              onClick={() => void saveZip()}
+              aria-label={`Download ${pack.zip.name}`}
+              title={`Download the whole pack as one zip to this device (${formatBytes(pack.zip.size)})`}
+            >
+              <Icon name="download" />
             </button>
           )}
           {!keptAll && !changed.length && (

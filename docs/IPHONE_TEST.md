@@ -42,6 +42,8 @@ Run on the iPhone after each deploy. Use files from Kokoromake (an `.m4b` with i
 - [ ] Open a study zip: it shows as one folder with rows labelled Video / Audio / Text / Quiz / Practice; the quiz is inside it, not at the top. Tap Text: the PDF opens on its own. Tap Practice: the practice page works, and its progress is still there after closing and reopening it.
 - [ ] **Keep in app** on the pack: Kept in app shows the same folder. The bin next to the pack deletes all of it.
 - [ ] Online packs: each pack lists its files without downloading. Tap the PDF: only it downloads and opens. **Keep in app** downloads the rest. After a corrected PDF is pushed to the Remote repo, Refresh shows **Update (1)**; it downloads only the PDF, and the kept video's read along shows the new text.
+- [ ] Online pack → download button: the whole pack is offered as one zip (share sheet → Save to Files).
+- [ ] Kept in app → **Delete all**: everything kept is gone and storage used drops.
 
 ## VR
 
