@@ -8,11 +8,40 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // GitHub Pages project site: https://house-of-piety.github.io/vid-app/
 const BASE = '/vid-app/';
 
+/**
+ * Content Security Policy for the built site (GitHub Pages can't send headers, so it's a <meta>).
+ * The app may only load its own files and talk to api.github.com (Online packs): even injected
+ * code couldn't send the GitHub token or anything else to another host. 'unsafe-inline' scripts are
+ * needed by practice pages, which run in a sandboxed srcdoc iframe that inherits this policy (and
+ * stay walled off from the app's storage by the sandbox). 'wasm-unsafe-eval': pdf.js image decoders.
+ * Not applied in dev (Vite's HMR needs inline scripts and websockets).
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
+  "font-src 'self' data: blob:",
+  "connect-src 'self' https://api.github.com blob: data:",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+
 export default defineConfig({
   base: BASE,
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
+    {
+      name: 'csp',
+      apply: 'build',
+      transformIndexHtml: (html: string) => html.replace('<head>', `<head>
+    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+    },
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,

@@ -142,6 +142,7 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
     (async () => {
       const [lib, file] = await Promise.all([loadPdfJs(), getPdf()]);
       if (cancelled) return;
+      // pdf.js 6 never compiles code from a PDF (no font eval) and doesn't run PDF JavaScript here
       const loading = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
       task = loading;
       const loaded = await loading.promise;
