@@ -8,8 +8,8 @@ description: "Make a study pack in one go: runs Kokoromake (narrated video with 
 One job that produces, in the library folder:
 
 ```
-<name>.mp4  <name>.m4b  <name>.chapters.vtt  <name>.captions.vtt  <name>.quiz.json
-<name>.zip   ← the study pack: the five files above in one zip (what the user copies to the phone)
+<name>.mp4  <name>.m4b  <name>.chapters.vtt  <name>.captions.vtt  <name>.pdf  <name>.quiz.json
+<name>.zip   ← the study pack: the six files above in one zip (what the user copies to the phone)
 ```
 
 It uses the **kokoromake** skill for the media and the **quizmake** skill for the quiz. Follow those skills for every step not changed here.
@@ -58,7 +58,7 @@ If the user isn't around to answer, use the defaults and say so at the top of th
    ```python
    import zipfile, pathlib
    lib = pathlib.Path(r"<library folder>"); name = "<name>"
-   files = [f"{name}{s}" for s in (".mp4", ".m4b", ".chapters.vtt", ".captions.vtt", ".quiz.json")]
+   files = [f"{name}{s}" for s in (".mp4", ".m4b", ".chapters.vtt", ".captions.vtt", ".pdf", ".quiz.json")]
    with zipfile.ZipFile(lib / f"{name}.zip", "w", zipfile.ZIP_STORED) as z:   # STORED: no compression
        for f in files:
            if (lib / f).exists(): z.write(lib / f, f)                          # flat: no folders inside

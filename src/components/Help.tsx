@@ -39,6 +39,11 @@ export function Help({ onClose }: { onClose: () => void }) {
             <b>Quiz:</b> a <code>name.quiz.json</code> file (made by the quizmake skill) adds flashcards and questions. Pick it together with
             the media.
           </li>
+          <li>
+            <b>Read along:</b> a <code>name.pdf</code> file (Kokoromake makes one with the narrated text) adds a book button to the player. It
+            shows the PDF beside the video (below it when the screen is upright); drag the bar between them to resize, scroll freely, and use
+            “Current chapter” to jump to the part that is playing. Key: T.
+          </li>
         </ul>
       </section>
 

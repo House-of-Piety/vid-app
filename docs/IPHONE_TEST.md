@@ -19,6 +19,7 @@ Run on the iPhone after each deploy. Use files from Kokoromake (an `.m4b` with i
 - [ ] Speed button → the speed panel is fully on screen (full width above the controls).
 - [ ] Speed 1.5×, close the file, reopen: speed is still 1.5×.
 - [ ] Open the `.mp4`: video plays inline; double-tap the right third = +10 s, left third = −10 s; no page zoom on double-tap; fullscreen works.
+- [ ] **Read along**: pick the `.mp4` with its `.pdf` → book button in the controls. Upright: the text shows below the video; turned sideways: beside it. Pages are sharp, scroll smoothly with a finger, and stay where you left them while the video plays. "Current chapter" jumps to the playing chapter's heading. Drag the bar between video and text; − / + change the text size. Close and reopen the file: the panel is still on and at the same place. Also with an `.m4b` + `.pdf`. Works in airplane mode after the first visit.
 
 ## Lock screen and background
 

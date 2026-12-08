@@ -22,6 +22,8 @@
 
 - Online packs (2026-12-04): live test lists the private Remote repo and downloads Sample.zip byte-exact and joins parts (node, gh token). In desktop Chrome: real API call with a made-up token shows the "token not accepted" message (CORS fine); with GitHub's answers simulated, a 2-part pack downloaded, joined in OPFS, kept with chapters + captions, played; temp file removed.
 
+- Read along (2026-12-08): `<name>.pdf` beside the player (book button / T). Checked in desktop Chrome at PC, phone-portrait and phone-landscape sizes: renders the Kokoromake test PDF (accents, photo), free scroll stays put during playback and seeks, "Current chapter" lands on the heading, divider drag + zoom remembered. Kokoromake skill updated in `skills/kokoromake/` (make_pdf.py tested on a sample job, one-file and per-chapter modes); not yet uploaded to claude.ai, not yet run on the ProDesk with a real render.
+
 ## Not verified (to check)
 
 - Everything on a real iPhone: install to home screen, airplane-mode cold start, Files picker with .vtt, background audio, lock-screen chapter buttons, AirPods, OPFS backend actually chosen, motion permission + head tracking, wake lock in standalone, VR frame rate (target 60 fps on iPhone 13 Pro), camera QR scan. Checklist: [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md).

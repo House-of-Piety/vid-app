@@ -39,8 +39,9 @@ Files with the same `<name>` belong together:
 | `<name>.mp4` | H.264/AAC video with the same chapters |
 | `<name>.chapters.vtt` | WebVTT chapter list, one cue per chapter, cue text = title (takes priority over embedded chapters) |
 | `<name>.captions.vtt` | Timed captions of the narration (shown as a transcript line for audio, or captions on video) |
+| `<name>.pdf` | The narrated text, shown beside the player with the book button ("Read along"); its bookmarks = chapter titles |
 
-Select the media file and its `.vtt` files together (or open the whole folder on PC).
+Select the media file and its `.vtt` / `.pdf` files together (or open the whole folder on PC).
 
 ## Run locally
 
