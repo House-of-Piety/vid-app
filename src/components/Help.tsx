@@ -42,7 +42,12 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>
             <b>Read along:</b> a <code>name.pdf</code> file (Kokoromake makes one with the narrated text) adds a book button to the player. It
             shows the PDF beside the video (below it when the screen is upright); drag the bar between them to resize, scroll freely, and use
-            “Current chapter” to jump to the part that is playing. Key: T.
+            “Current chapter” to jump to the part that is playing. Key: T. A PDF named <code>name - Guion.pdf</code> (anything after the
+            media's name) works too. Tap the Text row of a pack to read the PDF on its own.
+          </li>
+          <li>
+            <b>Practice:</b> a <code>.html</code> practice page in a pack opens inside the app, walled off from the rest of it. Its progress is
+            kept on this device.
           </li>
         </ul>
       </section>
@@ -80,10 +85,12 @@ export function Help({ onClose }: { onClose: () => void }) {
             to Files). Zips are stored without compression so big videos open instantly.
           </li>
           <li>
-            <b>Online packs:</b> study zips can also live in a private GitHub repo. Tap “Connect a repo”, enter it as owner/name and
+            <b>Online packs:</b> study packs can also live in a private GitHub repo. Tap “Connect a repo”, enter it as owner/name and
             paste a fine-grained token that can only read that repo (Contents: Read-only). The token stays on this device. Each pack
-            downloads straight into Kept in app, so it works offline afterwards. Big zips stored as .001/.002 parts are joined
-            automatically. The app only downloads; it never uploads anything.
+            shows its files without downloading anything: tap one to open it online (only that file is downloaded, until you close the
+            app), or “Keep in app” to download the whole pack so it works offline. When a file of a kept pack changes on GitHub (say a
+            corrected PDF), the pack shows “Update”, which downloads just the changed files. Big files stored as .001/.002 parts are
+            joined automatically. The app only downloads; it never uploads anything.
           </li>
           <li>For files in OneDrive, make sure they're downloaded (“Keep offline”) or the picker has to fetch them first.</li>
         </ol>
@@ -93,9 +100,10 @@ export function Help({ onClose }: { onClose: () => void }) {
         <h2>Keep in app</h2>
         <p>
           On iPhone, the app can't reopen a file from Files by itself. “Keep in app” copies the file (and its .vtt files) into the app's
-          private storage, so it reopens with one tap, even offline and after iOS closes the app. Files that aren't kept show “Pick the
-          file again to resume” in the Continue list; once you pick the file, it jumps straight to your saved spot. Delete kept files from
-          the home screen to free space.
+          private storage, so it reopens with one tap, even offline and after iOS closes the app. A pack (a zip or folder) is kept as one
+          folder, its files labelled Video, Audio, Text, Quiz and Practice; the bin next to the pack deletes all of it, the bin on a row only
+          that file. Files that aren't kept show “Pick the file again to resume” in the Continue list; once you pick the file, it jumps
+          straight to your saved spot.
         </p>
       </section>
 

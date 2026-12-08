@@ -39,6 +39,9 @@ Run on the iPhone after each deploy. Use files from Kokoromake (an `.m4b` with i
 - [ ] On the `.m4b`, tap **Keep in app**; the percentage counts up. It appears under "Kept in app" with storage used / free.
 - [ ] Kill the app, turn on Airplane mode, relaunch: tap the item in Continue (or Kept in app): it opens with one tap and resumes.
 - [ ] Delete it from "Kept in app": storage used goes down; the Continue entry stays and says "Pick the file again to resume".
+- [ ] Open a study zip: it shows as one folder with rows labelled Video / Audio / Text / Quiz / Practice; the quiz is inside it, not at the top. Tap Text: the PDF opens on its own. Tap Practice: the practice page works, and its progress is still there after closing and reopening it.
+- [ ] **Keep in app** on the pack: Kept in app shows the same folder. The bin next to the pack deletes all of it.
+- [ ] Online packs: each pack lists its files without downloading. Tap the PDF: only it downloads and opens. **Keep in app** downloads the rest. After a corrected PDF is pushed to the Remote repo, Refresh shows **Update (1)**; it downloads only the PDF, and the kept video's read along shows the new text.
 
 ## VR
 

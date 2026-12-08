@@ -24,6 +24,8 @@
 
 - Read along (2026-12-08): `<name>.pdf` beside the player (book button / T). Checked in desktop Chrome at PC, phone-portrait and phone-landscape sizes: renders the Kokoromake test PDF (accents, photo), free scroll stays put during playback and seeks, "Current chapter" lands on the heading, divider drag + zoom remembered. Kokoromake skill updated in `skills/kokoromake/` (make_pdf.py tested on a sample job, one-file and per-chapter modes); not yet uploaded to claude.ai, not yet run on the ProDesk with a real render.
 
+- Packs (2026-12-08): Opened / Online / Kept in app as one folder per pack with files labelled by type, delete pack, PDF and practice page on their own, `- Guion.pdf` matched for read along. Remote repo converted to folder packs (push-packs.py unpacks zips; pushed `3f65e23`); online: open one file, keep, Update only changed files. Checked in desktop Chrome (real v2 zip; online with simulated GitHub answers) and by the live node test; not yet on an iPhone.
+
 ## Not verified (to check)
 
 - Everything on a real iPhone: install to home screen, airplane-mode cold start, Files picker with .vtt, background audio, lock-screen chapter buttons, AirPods, OPFS backend actually chosen, motion permission + head tracking, wake lock in standalone, VR frame rate (target 60 fps on iPhone 13 Pro), camera QR scan. Checklist: [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md).

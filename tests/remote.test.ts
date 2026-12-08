@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { downloadPack, listPacks, packsFromTree, validRepo, type TreeEntry } from '../src/lib/remote';
-import { readZip } from '../src/lib/zip';
+import { downloadPack, fetchRemoteFile, listPacks, packsFromTree, validRepo, type TreeEntry } from '../src/lib/remote';
+import { readZip, zipEntryFile } from '../src/lib/zip';
 
 const blob = (path: string, size = 10, sha = `sha-${path}`): TreeEntry => ({ path, type: 'blob', sha, size });
 
@@ -72,22 +72,30 @@ describe('packsFromTree', () => {
 const token = process.env.REMOTE_TEST_TOKEN;
 describe.skipIf(!token)('GitHub repo (live)', () => {
   const cfg = { repo: process.env.REMOTE_TEST_REPO ?? 'House-of-Piety/Remote', token: token! };
-  it('lists Sample.zip and downloads it byte-exact', async () => {
+  const fixtureEntry = async (name: string) => {
+    const zip = new File([readFileSync(new URL('./fixtures/study.zip', import.meta.url))], 'study.zip');
+    const e = (await readZip(zip)).find((x) => x.name === name)!;
+    return Buffer.from(await (await zipEntryFile(zip, e)).arrayBuffer());
+  };
+
+  it('lists the Sample folder pack and downloads one file of it byte-exact', async () => {
     const packs = await listPacks(cfg);
-    const sample = packs.find((p) => p.path === 'Sample.zip');
+    const sample = packs.find((p) => p.kind === 'folder' && p.path === 'Sample');
     expect(sample).toBeDefined();
+    expect(sample!.files.map((f) => f.name).sort()).toEqual(['sample.captions.vtt', 'sample.chapters.vtt', 'sample.m4b']);
     let last = 0;
-    const file = await downloadPack(cfg, sample!, (p) => (last = p));
+    const m4b = await fetchRemoteFile(cfg, sample!.files.find((f) => f.name === 'sample.m4b')!, (p) => (last = p));
     expect(last).toBe(1);
-    expect(Buffer.from(await file.arrayBuffer()).equals(readFileSync(new URL('./fixtures/study.zip', import.meta.url)))).toBe(true);
-    expect((await readZip(file)).map((e) => e.name)).toContain('sample.m4b');
+    expect(m4b.type).toBe('audio/mp4');
+    expect(Buffer.from(await m4b.arrayBuffer()).equals(await fixtureEntry('sample.m4b'))).toBe(true);
   });
 
   it('joins parts in order (the same blob twice → twice the bytes)', async () => {
-    const sample = (await listPacks(cfg)).find((p) => p.path === 'Sample.zip')!;
-    const two = { ...sample, size: sample.size * 2, parts: [sample.parts[0], sample.parts[0]] };
+    const sample = (await listPacks(cfg)).find((p) => p.path === 'Sample')!;
+    const f = sample.files.find((x) => x.name === 'sample.m4b')!;
+    const two = { ...sample, kind: 'zip' as const, name: 'two.bin', size: f.size * 2, parts: [f.parts[0], f.parts[0]] };
     const file = await downloadPack(cfg, two);
-    const one = readFileSync(new URL('./fixtures/study.zip', import.meta.url));
+    const one = await fixtureEntry('sample.m4b');
     expect(Buffer.from(await file.arrayBuffer()).equals(Buffer.concat([one, one]))).toBe(true);
   });
 

@@ -1335,3 +1335,18 @@ details.pack > summary {
   border: 0;
   background: #fff;
 }
+/* Names in a pack are long and alike: wrap them instead of cutting them off. */
+.pack .row-title {
+  white-space: normal;
+  align-items: flex-start;
+}
+.pack .row-title .type-chip {
+  margin-top: 1px;
+}
+.pack .row-name {
+  overflow-wrap: anywhere;
+}
+.pack-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
