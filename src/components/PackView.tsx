@@ -3,10 +3,10 @@
  * type — Video, Audio, Text (PDF), Quiz, Practice — each saying what it is. Used by Library, Kept in
  * app and Online packs, so the three look the same.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icons';
 
-export type FileType = 'video' | 'audio' | 'pdf' | 'quiz' | 'practice';
+export type FileType = 'video' | 'audio' | 'pdf' | 'quiz' | 'practice' | 'source';
 
 export const TYPE_LABEL: Record<FileType, string> = {
   video: 'Video',
@@ -14,9 +14,10 @@ export const TYPE_LABEL: Record<FileType, string> = {
   pdf: 'Text',
   quiz: 'Quiz',
   practice: 'Practice',
+  source: 'Source',
 };
-const TYPE_ICON: Record<FileType, IconName> = { video: 'video', audio: 'audio', pdf: 'read', quiz: 'quiz', practice: 'practice' };
-const TYPE_ORDER: FileType[] = ['video', 'audio', 'pdf', 'quiz', 'practice'];
+const TYPE_ICON: Record<FileType, IconName> = { video: 'video', audio: 'audio', pdf: 'read', quiz: 'quiz', practice: 'practice', source: 'file' };
+const TYPE_ORDER: FileType[] = ['video', 'audio', 'pdf', 'quiz', 'practice', 'source'];
 
 export interface PackRow {
   key: string;
@@ -30,6 +31,10 @@ export interface PackRow {
   /** Greyed out with this reason (e.g. "iPhone can't play MKV files."). */
   problem?: string | null;
   actions?: ReactNode;
+  /** Source material (the pack's Source subfolder): listed under the Source tab. */
+  source?: boolean;
+  /** Listed first within its tab (e.g. the marked source PDF). */
+  first?: boolean;
 }
 
 interface Props {
@@ -43,7 +48,13 @@ interface Props {
 }
 
 export function PackView({ title, sub, icon = 'folder', rows, actions, progress, open = true }: Props) {
-  const sorted = [...rows].sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.title.localeCompare(b.title));
+  const [tab, setTab] = useState<'study' | 'source'>('study');
+  const sources = rows.filter((r) => r.source);
+  const study = rows.filter((r) => !r.source);
+  const showing = sources.length && (tab === 'source' || !study.length) ? sources : study;
+  const sorted = [...showing].sort(
+    (a, b) => Number(!!b.first) - Number(!!a.first) || TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.title.localeCompare(b.title, undefined, { numeric: true }),
+  );
   return (
     <details className="pack" open={open}>
       <summary>
@@ -62,6 +73,16 @@ export function PackView({ title, sub, icon = 'folder', rows, actions, progress,
         <span className="progress pack-progress">
           <span style={{ width: `${progress * 100}%` }} />
         </span>
+      )}
+      {sources.length > 0 && study.length > 0 && (
+        <div className="pack-tabs" role="tablist">
+          <button role="tab" aria-selected={showing === study} className={showing === study ? 'on' : ''} onClick={() => setTab('study')}>
+            Study <span className="muted small">{study.length}</span>
+          </button>
+          <button role="tab" aria-selected={showing === sources} className={showing === sources ? 'on' : ''} onClick={() => setTab('source')}>
+            <Icon name="file" size={14} /> Source <span className="muted small">{sources.length}</span>
+          </button>
+        </div>
       )}
       <ul className="list">
         {sorted.map((r) => (

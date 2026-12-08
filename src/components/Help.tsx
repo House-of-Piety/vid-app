@@ -102,7 +102,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           On iPhone, the app can't reopen a file from Files by itself. “Keep in app” copies the file (and its .vtt files) into the app's
           private storage, so it reopens with one tap, even offline and after iOS closes the app. A pack (a zip or folder) is kept as one
           folder, its files labelled Video, Audio, Text, Quiz and Practice; the bin next to the pack deletes all of it, the bin on a row only
-          that file, and “Delete all” empties it. Files that aren't kept show “Pick the file again to resume” in the Continue list; once you pick the file, it jumps
+          that file, and “Delete all” empties it. A pack's source material (its “Source - …” subfolder) is under the pack's Source tab: the marked source PDF first, then the original files; PDFs, images and text open in the app, other files can be saved to the device. Files that aren't kept show “Pick the file again to resume” in the Continue list; once you pick the file, it jumps
           straight to your saved spot.
         </p>
       </section>

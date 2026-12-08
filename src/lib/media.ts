@@ -195,7 +195,43 @@ export const isPdfName = (name: string) => extOf(name) === 'pdf';
 export const isHtmlName = (name: string) => /\.html?$/i.test(name);
 /** Files shown on their own in a pack (besides the media): the read-along PDF and practice pages. */
 export const isDocName = (name: string) => isPdfName(name) || isHtmlName(name);
-export const docsFrom = (files: NamedFile[]) => files.filter((f) => isDocName(f.name));
+
+/**
+ * A pack's source material sits in a subfolder named "Source - <pack>" (also "Source", "Sources",
+ * "<pack> - Source", "Fuentes"…). `sourceOf("Historia/Tema 4/Source - Tema 4/x")` →
+ * `{ pack: "Historia/Tema 4", source: true }`; any other folder is its own pack.
+ */
+const SOURCE_DIR = /^(sources?|fuentes?)\b|\b(sources?|fuentes?)$/i;
+export function sourceOf(folder: string): { pack: string; source: boolean } {
+  const parts = folder.split('/');
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (SOURCE_DIR.test(parts[i].trim())) return { pack: parts.slice(0, i).join('/'), source: true };
+  }
+  return { pack: folder, source: false };
+}
+export const isSourceFolder = (folder: string) => sourceOf(folder).source;
+
+/** Pack files besides audio/video and their sidecars: documents, and anything in a Source folder. */
+export const isPackDoc = (f: Pick<NamedFile, 'name' | 'folder'>) =>
+  !isMediaName(f.name) && (isDocName(f.name) || (isSourceFolder(f.folder) && !/\.(vtt|quiz\.json)$/i.test(f.name) && !isJunkName(f.name)));
+export const docsFrom = (files: NamedFile[]) => files.filter(isPackDoc);
+export const isJunkName = (name: string) => /^(\._|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i.test(name);
+
+/** What a file is, in words, for the detail line ("PDF", "Image", "Word document"…). */
+export function kindLabel(name: string): string {
+  const e = extOf(name);
+  if (e === 'pdf') return 'PDF';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'svg', 'bmp'].includes(e)) return 'Image';
+  if (['doc', 'docx', 'odt', 'rtf'].includes(e)) return 'Word document';
+  if (['ppt', 'pptx', 'odp', 'key'].includes(e)) return 'Slides';
+  if (['xls', 'xlsx', 'ods', 'csv'].includes(e)) return 'Spreadsheet';
+  if (['txt', 'md'].includes(e)) return 'Text';
+  if (['html', 'htm'].includes(e)) return 'Web page';
+  if (MEDIA_EXTS.includes(e)) return e.toUpperCase();
+  return e ? e.toUpperCase() + ' file' : 'File';
+}
+export const isImageName = (name: string) => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(name);
+export const isTextName = (name: string) => /\.(txt|md|csv)$/i.test(name);
 
 /**
  * The read-along PDF of each media file: same folder, and the PDF's name is the media's base name,
@@ -229,3 +265,26 @@ export function matchPdfs(files: NamedFile[]): Map<NamedFile, NamedFile> {
   }
   return out;
 }
+
+const OTHER_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  html: 'text/html',
+  htm: 'text/html',
+  vtt: 'text/vtt',
+  json: 'application/json',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+/** MIME type for any file name (media, sidecars, documents, source files). */
+export const typeForName = (name: string) => mimeOf(name) || OTHER_TYPES[extOf(name)] || 'application/octet-stream';

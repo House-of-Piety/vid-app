@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { baseOf, docsFrom, formatBytes, groupFiles, isDocName, isMediaName, isPdfName, isQuizName, matchPdfs, type MediaItem, type NamedFile } from '../lib/media';
+import { baseOf, docsFrom, formatBytes, groupFiles, isMediaName, isPackDoc, isPdfName, isQuizName, isSourceFolder, kindLabel, matchPdfs, sourceOf, type MediaItem, type NamedFile } from '../lib/media';
 import { normalizeName } from '../lib/resume';
 import { displayTitle } from '../lib/cover';
 import {
@@ -312,9 +312,10 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
   const docs = useMemo(() => docsFrom(named), [named]);
   const quizFiles = useMemo(() => named.filter((n) => isQuizName(n.name)), [named]);
 
-  const inPack = kept.filter((k) => k.folder === pack.name);
-  const keptMedia = (name: string) => inPack.find((k) => !isDocItem(k) && sameName(k.name, name));
-  const keptDoc = (name: string) => inPack.find((k) => isDocItem(k) && sameName(k.name, name));
+  const inPack = kept.filter((k) => sourceOf(k.folder).pack === pack.name);
+  const keptMedia = (name: string, folder: string) => inPack.find((k) => !isDocItem(k) && k.folder === folder && sameName(k.name, name));
+  const keptDoc = (name: string, folder: string) => inPack.find((k) => isDocItem(k) && k.folder === folder && sameName(k.name, name));
+  const folderOf = (f: RemoteFile) => (f.sub ? `${pack.name}/${f.sub}` : pack.name);
   const isKept = inPack.length > 0;
 
   /** Files that are new or changed since they were kept (only once something of the pack is kept). */
@@ -323,8 +324,9 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
         const v = versions[`${cfg.repo}|${f.path}`];
         if (v) return v !== f.version;
         // kept before versions were recorded: compare what we can
-        if (isMediaName(f.name)) return !keptMedia(f.name) || keptMedia(f.name)!.size !== f.size;
-        if (isDocName(f.name)) return !keptDoc(f.name) || keptDoc(f.name)!.size !== f.size;
+        const folder = folderOf(f);
+        if (isMediaName(f.name)) return keptMedia(f.name, folder)?.size !== f.size;
+        if (isPackDoc({ name: f.name, folder })) return keptDoc(f.name, folder)?.size !== f.size;
         return false;
       })
     : [];
@@ -342,7 +344,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
   }
 
   async function openMedia(m: MediaItem) {
-    const k = keptMedia(m.name);
+    const k = keptMedia(m.name, m.folder);
     if (k) return onOpen(importedToMedia(k));
     const n = named.find((x) => x.get === m.getFile)!;
     try {
@@ -354,7 +356,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
   }
 
   async function openDoc(d: NamedFile) {
-    const k = keptDoc(d.name);
+    const k = keptDoc(d.name, d.folder);
     if (k) return onOpenDoc(importedToDoc(k));
     try {
       await fetchOne(d, 'Opening');
@@ -369,7 +371,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
       const res = await cacheQuiz(await (await fetchOne(q, 'Opening')).text());
       await onQuizzesChanged();
       const m = media.find((x) => x.kind === 'video' && x.getQuizJson === q.get) ?? media.find((x) => x.getQuizJson === q.get);
-      const k = m && keptMedia(m.name);
+      const k = m && keptMedia(m.name, m.folder);
       onStudy(res.quiz, res.warnings, k ? importedToMedia(k) : m);
     } catch (e) {
       onMessage(`Couldn’t open the quiz: ${e instanceof Error ? e.message : e}`);
@@ -435,14 +437,14 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
       const newDocs: NamedFile[] = [];
       for (const n of files) {
         if (isMediaName(n.name)) {
-          const old = keptMedia(n.name);
+          const old = keptMedia(n.name, n.folder);
           if (old) await deleteImported(old);
           const m = media.find((x) => x.getFile === n.get);
           if (m) newMedia.push(m);
           continue;
         }
-        if (isDocName(n.name)) {
-          const old = keptDoc(n.name);
+        if (isPackDoc(n)) {
+          const old = keptDoc(n.name, n.folder);
           if (old) await deleteImported(old);
           newDocs.push(n);
         }
@@ -451,7 +453,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
         const role = roleOf(n.name);
         if (!role) continue;
         for (const m of media) {
-          const k = keptMedia(m.name);
+          const k = keptMedia(m.name, m.folder);
           if (!k || files.some((x) => x.get === m.getFile)) continue;
           const belongs =
             role === 'pdf'
@@ -488,18 +490,31 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
       return {
         key: `m:${m.name}`,
         type: m.kind,
+        source: isSourceFolder(m.folder),
         title: displayTitle(m.name),
-        detail: [`${m.ext.toUpperCase()} · ${formatBytes(m.size)}`, sidecarList(m), status(n, keptMedia(m.name))].filter(Boolean).join(' · '),
+        detail: [`${m.ext.toUpperCase()} · ${formatBytes(m.size)}`, sidecarList(m), status(n, keptMedia(m.name, m.folder))].filter(Boolean).join(' · '),
         onOpen: busy ? undefined : () => void openMedia(m),
       };
     }),
     ...docs.map((d): PackRow => {
       const pdf = isPdfName(d.name);
+      if (isSourceFolder(d.folder)) {
+        const marked = pdf && /\b(marked|marcad[oa]s?)\b/i.test(d.name);
+        return {
+          key: `s:${d.folder}/${d.name}`,
+          type: 'source',
+          title: displayTitle(d.name),
+          detail: `${marked ? 'All the source material in one PDF, marked where the script uses it' : kindLabel(d.name)} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name, d.folder))}`,
+          onOpen: busy ? undefined : () => void openDoc(d),
+          source: true,
+          first: marked,
+        };
+      }
       return {
         key: `d:${d.name}`,
         type: pdf ? 'pdf' : 'practice',
         title: displayTitle(d.name),
-        detail: `${pdf ? 'PDF' : 'Practice page (HTML)'} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name))}`,
+        detail: `${pdf ? 'PDF' : 'Practice page (HTML)'} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name, d.folder))}`,
         onOpen: busy ? undefined : () => void openDoc(d),
       };
     }),
@@ -514,7 +529,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     ),
   ];
 
-  const keptAll = isKept && media.every((m) => keptMedia(m.name)) && docs.every((d) => keptDoc(d.name));
+  const keptAll = isKept && media.every((m) => keptMedia(m.name, m.folder)) && docs.every((d) => keptDoc(d.name, d.folder));
   return (
     <PackView
       title={pack.name}

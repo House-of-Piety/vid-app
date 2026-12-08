@@ -1,10 +1,15 @@
 /** Study packs as .zip: open (media + sidecars inside a zip) and save (Save as zip). */
-import { baseOf, extOf, isIOS, isMediaName, mimeOf, type MediaItem, type NamedFile } from './media';
+import { baseOf, extOf, isIOS, isJunkName, isMediaName, isSourceFolder, typeForName, type MediaItem, type NamedFile } from './media';
 import { readZip, writeZip, zipEntryFile, type ZipInput } from './zip';
 
 export const isZipName = (name: string) => extOf(name) === 'zip';
 
-const wanted = (name: string) => isMediaName(name) || /\.(vtt|quiz\.json|pdf|html?)$/i.test(name);
+/** Entry path inside the zip → wanted? Media, sidecars, documents, and everything in a Source folder. */
+const wanted = (path: string) => {
+  const name = path.split('/').pop() ?? '';
+  if (isJunkName(name) || /(^|\/)__MACOSX\//.test(path)) return false;
+  return isMediaName(name) || /\.(vtt|quiz\.json|pdf|html?)$/i.test(name) || isSourceFolder(path.split('/').slice(0, -1).join('/'));
+};
 
 /**
  * The media and sidecar files inside a zip, as NamedFiles. Nothing is unpacked
@@ -19,8 +24,7 @@ export async function namedFromZip(zip: Blob & { name: string }, folder = ''): P
     .map((e) => {
       const parts = e.name.split('/');
       const name = parts.pop()!;
-      const lower = name.toLowerCase();
-      const type = isMediaName(name) ? mimeOf(name) : lower.endsWith('.vtt') ? 'text/vtt' : lower.endsWith('.pdf') ? 'application/pdf' : /\.html?$/.test(lower) ? 'text/html' : 'application/json';
+      const type = typeForName(name);
       return {
         name,
         folder: [zipFolder, ...parts].filter(Boolean).join('/'),
@@ -47,16 +51,20 @@ async function itemFiles(item: MediaItem): Promise<ZipInput[]> {
   return out;
 }
 
-/** A whole pack (every media file with its sidecars, plus its documents) → "<pack>.zip", flat, stored. */
-export async function zipPack(name: string, media: MediaItem[], docs: NamedFile[], onProgress?: (p: number) => void): Promise<File> {
+/**
+ * A whole pack (every media file with its sidecars, plus its documents and source files) →
+ * "<pack>.zip", stored. Files of the pack folder sit at the top; a Source subfolder stays a subfolder.
+ */
+export async function zipPack(name: string, packFolder: string, media: MediaItem[], docs: NamedFile[], onProgress?: (p: number) => void): Promise<File> {
   const files: ZipInput[] = [];
   const seen = new Set<string>();
+  const sub = (folder: string) => (packFolder && folder.startsWith(packFolder + '/') ? folder.slice(packFolder.length + 1) + '/' : '');
   const add = (f: ZipInput) => {
     const k = f.name.normalize('NFC').toLowerCase();
     if (!seen.has(k)) (seen.add(k), files.push(f));
   };
-  for (const m of media) for (const f of await itemFiles(m)) add(f);
-  for (const d of docs) add({ name: d.name, data: await d.get() });
+  for (const m of media) for (const f of await itemFiles(m)) add({ ...f, name: sub(m.folder) + f.name });
+  for (const d of docs) add({ name: sub(d.folder) + d.name, data: await d.get() });
   const blob = await writeZip(files, onProgress);
   return new File([blob], `${name.split('/').pop() || 'pack'}.zip`, { type: 'application/zip' });
 }

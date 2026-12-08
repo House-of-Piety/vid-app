@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
+import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, isSourceFolder, kindLabel, sourceOf, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
@@ -57,12 +57,32 @@ const sameBase = (a: string, b: string) => baseOf(a).toLowerCase() === baseOf(b)
 interface Pack {
   key: string;
   title: string;
+  /** The pack's folder path (its Source subfolder sits inside it). */
+  folder: string;
   media: MediaItem[];
   docs: NamedFile[];
 }
 
+/** The combined, marked-up source PDF Kokoromake makes ("<name> - Source (marked).pdf"). */
+const isMarkedSource = (name: string) => isPdfName(name) && /\b(marked|marcad[oa]s?)\b/i.test(name);
+
 function docRow(d: NamedFile, onOpenDoc: (d: NamedFile) => void, actions?: PackRow['actions']): PackRow {
   const pdf = isPdfName(d.name);
+  if (isSourceFolder(d.folder)) {
+    const marked = isMarkedSource(d.name);
+    return {
+      key: `doc:${d.folder}/${d.name}`,
+      type: 'source',
+      title: displayTitle(d.name),
+      detail: marked
+        ? `All the source material in one PDF, marked where the script uses it · ${formatBytes(d.size)}`
+        : `${kindLabel(d.name)} · ${formatBytes(d.size)}`,
+      onOpen: () => onOpenDoc(d),
+      actions,
+      source: true,
+      first: marked,
+    };
+  }
   return {
     key: `doc:${d.folder}/${d.name}`,
     type: pdf ? 'pdf' : 'practice',
@@ -262,7 +282,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   async function savePackZip(pack: Pack) {
     setPackBusy({ key: pack.key, what: 'zip', p: 0 });
     try {
-      const file = await zipPack(pack.title, pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'zip', p }));
+      const file = await zipPack(pack.title, pack.folder, pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'zip', p }));
       const r = await saveFile(file);
       if (r === 'downloaded') setMessage(`“${file.name}” downloaded.`);
       else if (r === 'saved') setMessage(`Saved “${file.name}”.`);
@@ -352,9 +372,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const libPacks = useMemo(() => {
     const m = new Map<string, Pack>();
     const at = (f: string, isPicked: boolean) => {
-      const title = f || (isPicked ? 'Opened files' : folder?.name ?? 'Files');
+      const packFolder = sourceOf(f).pack; // a Source subfolder belongs to its pack
+      const title = packFolder || (isPicked ? 'Opened files' : folder?.name ?? 'Files');
       let p = m.get(title);
-      if (!p) m.set(title, (p = { key: `lib:${title}`, title, media: [], docs: [] }));
+      if (!p) m.set(title, (p = { key: `lib:${title}`, title, folder: packFolder, media: [], docs: [] }));
       return p;
     };
     for (const it of picked) at(it.folder, true).media.push(it);
@@ -368,7 +389,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const keptPacks = useMemo(() => {
     const m = new Map<string, { title: string; items: ImportedItem[] }>();
     for (const it of imported) {
-      const title = it.folder || 'Kept files';
+      const title = sourceOf(it.folder).pack || 'Kept files';
       const p = m.get(title) ?? { title, items: [] };
       p.items.push(it);
       m.set(title, p);
@@ -610,6 +631,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                 (it): PackRow => ({
                   key: it.id,
                   type: it.kind,
+                  source: isSourceFolder(it.folder),
                   title: displayTitle(it.name),
                   detail: [`${it.ext.toUpperCase()} · ${formatBytes(it.size)}`, sidecarList(it)].filter(Boolean).join(' · '),
                   onOpen: () => onOpen(it),
@@ -679,7 +701,13 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
             const docs = pack.items.filter(isDocItem);
             const packQuizzes = quizzesFor(media);
             const size = pack.items.reduce((s, i) => s + i.files.reduce((t, f) => t + f.size, 0), 0);
-            const asPack: Pack = { key: `kept:${pack.title}`, title: pack.title, media: media.map(importedToMedia), docs: docs.map(importedToDoc) };
+            const asPack: Pack = {
+              key: `kept:${pack.title}`,
+              title: pack.title,
+              folder: pack.title === 'Kept files' ? '' : pack.title,
+              media: media.map(importedToMedia),
+              docs: docs.map(importedToDoc),
+            };
             const trash = (it: ImportedItem) => (
               <button className="icon-btn" aria-label={`Delete ${it.name} from app storage`} title="Delete this file" onClick={() => void removeImported(it)}>
                 <Icon name="trash" />
@@ -691,6 +719,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                 return {
                   key: it.id,
                   type: m.kind,
+                  source: isSourceFolder(m.folder),
                   title: displayTitle(it.name),
                   detail: [`${m.ext.toUpperCase()} · ${formatBytes(it.size)}`, sidecarList(m)].filter(Boolean).join(' · '),
                   onOpen: () => onOpen(m),

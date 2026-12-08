@@ -1350,3 +1350,65 @@ details.pack > summary {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.pack-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+.pack-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.pack-tabs button svg {
+  fill: currentColor;
+}
+.pack-tabs button.on {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.type-source {
+  color: #c9c9c9;
+}
+.file-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l));
+  user-select: text;
+  -webkit-user-select: text;
+}
+.file-view img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #fff;
+}
+.file-view.text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.file-view.other {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.file-view.other svg {
+  fill: var(--fg-3);
+}
+.file-note {
+  padding: 0 14px 10px;
+}

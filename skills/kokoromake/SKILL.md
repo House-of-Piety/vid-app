@@ -1,6 +1,6 @@
 ---
 name: "kokoromake"
-description: "Turn text, notes or PDFs into narrated audio with the local Kokoro TTS engine (English or Spanish, 1–3 voices, full or summarized) as M4B files with chapter marks, optionally an MP4 video with switchable subtitles, photos and the same chapters, plus a PDF of the narrated text for reading along, made on the user's HP ProDesk. Use when the user says Kokoromake or asks for an audio or video of a text."
+description: "Turn text, notes or PDFs into narrated audio with the local Kokoro TTS engine (English or Spanish, 1–3 voices, full or summarized) as M4B files with chapter marks, optionally an MP4 video with switchable subtitles, photos and the same chapters, plus a PDF of the narrated text for reading along, the source material (with one PDF of it marked where the script uses it) and a study zip uploaded to the user's private Remote repo, made on the user's HP ProDesk. Use when the user says Kokoromake or asks for an audio or video of a text."
 ---
 
 # Kokoromake
@@ -12,6 +12,8 @@ Output is built for the user's chapter player (an offline PWA on PC and iPhone):
 - **Video → `.mp4`** (H.264 + AAC, faststart) with the same chapters embedded, photos on screen and, by default, the subtitles as a separate track that can be switched on and off in the player. Burned into the picture or left out only when the user picks that (question 8).
 - Next to every media file: **`<name>.chapters.vtt`** (WebVTT chapter list, same times as the embedded chapters; not written for "One file without chapters") and **`<name>.captions.vtt`** (the spoken text as timed captions; for a video it is the same text as its subtitle track, and it is the file to edit when the timing needs fixing).
 - Next to every media file: **`<name>.pdf`**, the narrated text (the script as it is spoken: chapter headings with their start times, the questions of voices 2/3 in italics, the video's photos where they appear). The chapter player shows it beside the video or audio ("Read along") so the user can read along and scroll freely; each chapter is a PDF bookmark, which the player uses to jump to the chapter that is playing. Made by `make_pdf.py` (section 8), which render.py runs at the end.
+- In the library folder: **`Source - <name>/`**, the source material the user gave (the original files) plus **`<name> - Source (marked).pdf`**: all of it in one PDF, each passage the script uses highlighted, underlined or boxed in its chapter's colour with a "C3 ¶2" label (section 9). Chapter Player shows this folder in the pack's **Source** tab.
+- **`<name>.zip`**: the whole pack (media, sidecars, PDFs, the Source folder) in one stored zip, also copied to the user's private **Remote** repo, which keeps it both as the zip and as a folder (section 10). Chapter Player lists it under Online packs.
 - Never MP3, MKV or WebM: they lose chapters or don't play on iPhone.
 
 Chapter titles come from the `## ` headings in the script, so every script needs real headings (they are still used to split the script even when the output has no chapter marks).
@@ -26,7 +28,9 @@ The work happens on the user's **HP ProDesk 400 G5** (Windows, i5-8500, 16 GB, N
 
 ## 1. Get the source
 
-The source is whatever the user attached or pasted (text, PDF, notes, slides). If there is none, ask for it before anything else. Read it fully before writing the script.
+The source is whatever the user attached or pasted (text, PDF, notes, slides, photos of pages). If there is none, ask for it before anything else. Read it fully before writing the script.
+
+Save every source file, unchanged and with its own name, into `source/` in the work folder (pasted text: `source/Texto.md`, or `source/Notes.md` in English). make_source_pdf.py (section 9) copies them into `Source - <name>/` next to the media and builds the marked PDF from them.
 
 ## 2. Ask the questions
 
@@ -64,6 +68,21 @@ Content rules:
 - **Important only** — key people, dates, definitions and ideas likely to be examined; drop examples and side detail.
 - Write for the ear: spell out formulas, symbols and abbreviations ("q por L al cuadrado, entre ocho"), no bullet characters, no URLs, no tables.
 - Keep each paragraph under ~120 words (Kokoro handles shorter chunks better).
+- **Words the voice says wrong** (foreign names, terms): write them as `{{Written form|spoken form}}`, e.g. `{{Deutscher Werkbund|Dóicher Vérkbund}}`. Kokoro reads the spoken form; the captions, subtitles and the PDFs show the written form. Never put a phonetic respelling in the text without this markup, or it ends up in the PDF.
+
+**Source map** (for the marked source PDF, section 9): while writing each paragraph, note which parts of the source it comes from, in `source_map.json`:
+
+```json
+{"marks": [
+  {"chapter": 1, "para": 2, "source": "Apuntes.pdf", "quote": "exact words copied from the source", "kind": "used"},
+  {"chapter": 1, "para": 3, "source": "Apuntes.pdf", "quote": "1907", "page": 3, "kind": "key"},
+  {"chapter": 2, "para": 1, "source": "slide 4.png", "kind": "figure"}
+]}
+```
+- `chapter` / `para` count from 1: the chapter's `## ` heading and its paragraphs in script.txt (V2/V3 questions count too). `source` is the file name in `source/`.
+- `quote`: copied **exactly** from the source (same words, accents, punctuation), one sentence or a phrase of 5–30 words; for long passages give several marks (one per sentence used) rather than one huge quote. Add `page` (1-based within that file) when the same words appear more than once.
+- `kind`: `used` (the paragraph tells this, summarised or in its own words) = highlight; `key` (a definition, name, date or number the paragraph states, likely exam material) = underline; `figure` (a picture, table or slide shown in the video or described) = box around the pictures on `page` (or the whole page / image file).
+- Cover every paragraph that uses the source: aim for at least one mark per V1 paragraph and one `key` mark per definition or date. With 1:1 content, mark every paragraph's passage.
 
 Photos (only when Video = Yes):
 - Use the images the user attached, plus the images inside a source PDF. Never add images from the web. Extract PDF images like this (`python -m pip install -q pymupdf`, add `--break-system-packages` on Linux):
@@ -101,10 +120,11 @@ One-time setup on the ProDesk (PowerShell):
 
 ```powershell
 winget install -e --id Gyan.FFmpeg        # full ffmpeg build, includes libass for subtitles
-python -m pip install kokoro-onnx soundfile numpy fpdf2   # not plain `pip`: Windows App Control may block pip.exe
+python -m pip install kokoro-onnx soundfile numpy fpdf2 pymupdf   # not plain `pip`: Windows App Control may block pip.exe
+winget install -e --id TheDocumentFoundation.LibreOffice   # optional: puts Word / PowerPoint sources into the marked source PDF
 ```
 
-On Linux (this workspace): `pip install -q --break-system-packages kokoro-onnx soundfile fpdf2` and `which ffmpeg || apt-get install -y ffmpeg`.
+On Linux (this workspace): `pip install -q --break-system-packages kokoro-onnx soundfile fpdf2 pymupdf` and `which ffmpeg || apt-get install -y ffmpeg`.
 
 Download the model files once (works on Windows and Linux):
 
@@ -117,7 +137,7 @@ for f in ('kokoro-v1.0.onnx', 'voices-v1.0.bin'):
         urllib.request.urlretrieve(f'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/{f}', p)
 ```
 
-Save this as `render.py` in the work folder, and `make_pdf.py` from section 8 next to it (render.py runs it at the end). When Video = Yes, also save the `make_video.py` from section 7 in the work folder first (render.py copies it into the video kit).
+Save this as `render.py` in the work folder, and `make_pdf.py` (section 8) and `make_source_pdf.py` (section 9) next to it (render.py runs them at the end). When Video = Yes, also save the `make_video.py` from section 7 in the work folder first (render.py copies it into the video kit).
 
 ```python
 import os, re, sys, json, shutil, subprocess, numpy as np, soundfile as sf
@@ -131,6 +151,9 @@ VOICES = {'en-us': {'V1':'af_heart','V2':'am_michael','V3':'bf_emma'},
 SR = 24000
 CH_GAP = 2.5
 IMG = re.compile(r'^\[IMG:\s*(.+?)\s*\]$', re.I)
+WR = re.compile(r'\{\{([^{}|]+)\|([^{}]+)\}\}')  # {{written|spoken}}
+def spoken(t): return WR.sub(r'\2', t)   # what Kokoro reads
+def written(t): return WR.sub(r'\1', t)  # what captions and PDFs show
 
 # parse script into chapters -> paragraphs (speaker, text, image shown during it)
 chapters, cur, img = [], {'title': cfg['title'], 'paras': []}, None
@@ -160,7 +183,7 @@ os.makedirs('parts', exist_ok=True)
 def render(ci, pi, spk, text):
     f = f'parts/{ci:02d}_{pi:03d}.wav'
     if not os.path.exists(f):  # resumable after interruptions
-        a, sr = k.create(text, voice=VOICES[spk], speed=cfg['speed'], lang=cfg['lang'])
+        a, sr = k.create(spoken(text), voice=VOICES[spk], speed=cfg['speed'], lang=cfg['lang'])
         sf.write(f, a, sr)
     return sf.read(f, dtype='float32')[0]
 
@@ -197,11 +220,11 @@ for ci, ch in enumerate(chapters):
     for pi, (spk, text, pimg) in enumerate(ch['paras']):
         a = render(ci, pi, spk, text)
         dur = len(a) / SR
-        cards = chunks(text); total = sum(len(c) for c in cards) or 1; c0 = t
+        cards = chunks(written(text)); total = sum(len(c) for c in cards) or 1; c0 = t
         for c in cards:
             c1 = c0 + dur * len(c) / total
             subs.append((c0, c1, f'<i>{c}</i>' if spk != 'V1' else c)); c0 = c1
-        gap = 1.5 if (cfg['breaks'] and len(text.split()) > 60) else 0.5
+        gap = 1.5 if (cfg['breaks'] and len(written(text).split()) > 60) else 0.5
         out += [a, sil(gap)]
         if shots and shots[-1]['image'] == pimg: shots[-1]['end'] = t + dur + gap
         else: shots.append({'image': pimg, 'start': t, 'end': t + dur + gap})
@@ -266,6 +289,9 @@ for name, audio, subs, shots, marks in outputs:
 
 # read-along PDF of the narrated text: <name>.pdf next to every media file (make_pdf.py, section 8)
 subprocess.run([sys.executable, 'make_pdf.py', '--dest', dest], check=True)
+# source material: "Source - <title>/" with the originals + the marked source PDF (section 9)
+if os.path.isdir('source') and os.listdir('source'):
+    subprocess.run([sys.executable, 'make_source_pdf.py', '--dest', dest], check=False)
 
 # video kit: everything needed to render the MP4s (same chapters) on the user's computer
 if cfg.get('video'):
@@ -312,7 +338,9 @@ If the job dies, just relaunch the same command: finished paragraphs in `parts/`
   `ffprobe -v error -show_entries format=duration -of csv=p=0 "file.m4b"` and `ffprobe -v error -show_chapters -of compact "file.m4b"`. Each `.m4b` must have its `.captions.vtt` and `.pdf` next to it (open the PDF once and check the text, headings and photos), and its `.chapters.vtt` unless the output is "One file without chapters" (then it has no chapters at all).
 - Working on the ProDesk: the files are already in the library folder; tell the user the folder, and list each file with its duration and chapter count. To get them on the iPhone they copy the folder via iCloud Drive / OneDrive / USB into the Files app, then open them in the player (pick the `.vtt` and `.pdf` files together with the media; the book button in the player shows the PDF).
 - Working here (no ProDesk shell): send each `.m4b` with its two `.vtt` files and its `.pdf` via SendUserFile. With per-chapter output, send each one as soon as it is ready on long jobs.
-- Mention that the voice is synthetic so foreign names may be mispronounced — offer to fix any word by respelling it phonetically and re-rendering that paragraph only (delete its `parts/` WAV and rerun).
+- Check `Source - <name>/`: the original files are there, and the marked PDF opens with the chapter legend on its first page; render.py prints how many marks were placed and lists any quote it couldn't find. Fix those quotes in `source_map.json` (copy them exactly from the source) and run `python make_source_pdf.py` again (takes seconds).
+- Then make the zip and upload it to the Remote repo (section 10), unless the user said not to.
+- Mention that the voice is synthetic so foreign names may be mispronounced — offer to fix any word with `{{Written|phonetic}}` (section 3) and re-render that paragraph only (delete its `parts/` WAV and rerun).
 - Reply in the language the user wrote in.
 
 ## 7. Video (only when Video = Yes)
@@ -624,6 +652,7 @@ from fpdf import FPDF
 from PIL import Image
 
 IMG = re.compile(r'^\[IMG:\s*(.+?)\s*\]$', re.I)
+WR = re.compile(r'\{\{([^{}|]+)\|([^{}]+)\}\}')  # {{written|spoken}}: the PDF shows the written form
 TIME = re.compile(r'(\d+):(\d{2}):(\d{2})\.(\d{3})\s*-->')
 FONT_DIRS = ['C:/Windows/Fonts', '/usr/share/fonts/truetype/dejavu', '/usr/share/fonts/TTF',
              '/Library/Fonts', '/System/Library/Fonts/Supplemental']
@@ -661,7 +690,7 @@ def parse_script(path='script.txt'):
             continue
         m = re.match(r'^(V[123]):\s*(.*)$', block, re.S)
         spk, text = (m.group(1), m.group(2)) if m else ('V1', block)
-        cur['paras'].append((spk, ' '.join(text.split()), img))
+        cur['paras'].append((spk, ' '.join(WR.sub(r'\1', text).split()), img))  # written form of {{written|spoken}}
     if cur['paras']:
         chapters.append(cur)
     return chapters
@@ -794,3 +823,392 @@ def main():
 if __name__ == '__main__':
     main()
 ```
+
+## 9. Source folder and marked source PDF
+
+Next to the media, in the library folder, `Source - <name>/` holds the source material: the user's original files (copied from `source/`, unchanged) and **`<name> - Source (marked).pdf`**, all of the source in one PDF with the parts the script uses marked:
+- each chapter has its own colour; **highlight** = used (the script tells this part), **underline** = key point (definition, name, date, number the script states), **box** = figure shown in the video;
+- a small label next to each mark, "C3 ¶2" = chapter 3, paragraph 2 of the script; hovering a mark (on PC) shows the chapter title and the start of that paragraph;
+- a first page with the legend, every chapter in its colour with its start time and the source pages it uses (tap a chapter to jump there), and a list of anything not found or not included;
+- PDFs go in as they are, images as pages, `.txt` / `.md` typeset; Word, PowerPoint and OpenDocument files only when LibreOffice is installed (otherwise they are listed as not included, and stay in the Source folder as files).
+
+The folder's name carries the pack's name so several packs never mix up their sources. Chapter Player shows it in the pack's **Source** tab (the marked PDF first); images and PDFs open in the app, other files can be saved to the device.
+
+render.py runs it at the end when `source/` has files. To remake it (after fixing `source_map.json` or adding a source file): `python make_source_pdf.py` in the job folder (`--dest DIR` if the media are not in config.json's `"library"`). It prints how many marks were placed and each quote it couldn't find: copy those quotes exactly from the source (or add `"page"`) and run it again.
+
+Save this as `make_source_pdf.py` (needs `python -m pip install pymupdf`):
+
+```python
+#!/usr/bin/env python3
+"""Kokoromake source pack: the source material in "Source - <title>/" next to the media, plus one
+combined PDF of all of it, marked where the script uses it.
+
+Run in the job folder (render.py runs it at the end; run it alone to remake it):
+    python make_source_pdf.py [--dest DIR]
+Reads config.json, script.txt, the files in source/ and source_map.json, and writes into
+<dest>/Source - <title>/ :
+  - a copy of every source file, as the user gave it;
+  - "<title> - Source (marked).pdf": every source file in one PDF (PDFs as they are, images as
+    pages, text files typeset; Word / PowerPoint / OpenDocument through LibreOffice when it is
+    installed), with each passage the script uses marked in its chapter's colour:
+      highlight  = "used"   (the script tells this part, summarised or in its own words)
+      underline  = "key"    (a definition, name, date or figure the script states: exam material)
+      box        = "figure" (a picture or table that is shown in the video)
+    and a small label "C3 ¶2" (chapter 3, paragraph 2 of the script) next to each mark. A cover page
+    lists the chapters with their colours and start times, and an index links every chapter to the
+    pages it uses. Quotes that couldn't be found are listed at the end, so nothing goes unnoticed.
+Needs: pip install pymupdf (python -m pip install pymupdf)
+
+source_map.json (written while writing the script; see the skill, section 9):
+{"marks": [
+  {"chapter": 1, "para": 2, "source": "Apuntes.pdf", "quote": "exact words copied from the source", "kind": "used"},
+  {"chapter": 1, "para": 3, "source": "Apuntes.pdf", "quote": "Deutscher Werkbund", "kind": "key"},
+  {"chapter": 2, "para": 1, "source": "slide 4.png", "kind": "figure"},
+  {"chapter": 2, "para": 1, "source": "Apuntes.pdf", "page": 7, "kind": "figure", "note": "photo of the turbine hall"}
+]}
+"chapter" and "para" count from 1 (para = the chapter's paragraphs in script.txt, questions
+included). "page" (1-based, within that source file) is optional for quotes and narrows the search;
+for "figure" it boxes the pictures on that page (the whole page when it is an image).
+"""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
+
+import pymupdf
+
+# Distinct, colour-blind-friendly chapter colours (cycled after 12).
+PALETTE = [(0.90, 0.38, 0.0), (0.0, 0.45, 0.70), (0.0, 0.62, 0.45), (0.80, 0.47, 0.65), (0.84, 0.10, 0.11),
+           (0.34, 0.71, 0.91), (0.60, 0.40, 0.0), (0.42, 0.24, 0.60), (0.20, 0.63, 0.17), (0.89, 0.10, 0.55),
+           (0.12, 0.47, 0.71), (0.55, 0.55, 0.0)]
+IMG_EXT = {'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tif', '.tiff', '.webp'}
+TXT_EXT = {'.txt', '.md'}
+OFFICE_EXT = {'.doc', '.docx', '.odt', '.rtf', '.ppt', '.pptx', '.odp', '.xls', '.xlsx', '.ods'}
+IMG = re.compile(r'^\[IMG:\s*(.+?)\s*\]$', re.I)
+WR = re.compile(r'\{\{([^{}|]+)\|([^{}]+)\}\}')  # {{written|spoken}}
+TIME = re.compile(r'(\d+):(\d{2}):(\d{2})\.(\d{3})\s*-->')
+
+
+def safe(name):  # same as render.py
+    return ' '.join(re.sub(r'[^\w\- ]', '', name).split())
+
+
+def color(ch):
+    return PALETTE[(ch - 1) % len(PALETTE)]
+
+
+def script_chapters(path='script.txt'):
+    """[(title, [first words of each paragraph])], parsed like render.py."""
+    out, cur = [], None
+    for block in open(path, encoding='utf-8').read().replace('\r\n', '\n').split('\n\n'):
+        block = block.strip()
+        if not block:
+            continue
+        if block.startswith('## '):
+            lines = block.split('\n', 1)
+            cur = (lines[0][3:].strip(), [])
+            out.append(cur)
+            block = lines[1].strip() if len(lines) > 1 else ''
+        block = '\n'.join(l for l in block.split('\n') if not IMG.match(l.strip())).strip()
+        if not block:
+            continue
+        if cur is None:
+            cur = ('', [])
+            out.append(cur)
+        text = WR.sub(r'\1', re.sub(r'^V[123]:\s*', '', block))
+        cur[1].append(' '.join(text.split()))
+    return out
+
+
+def chapter_starts(vtt):
+    if not os.path.exists(vtt):
+        return []
+    return [int(h) * 3600 + int(m) * 60 + int(s) for h, m, s, _ in TIME.findall(open(vtt, encoding='utf-8-sig').read())]
+
+
+def clock(t):
+    return f'{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}' if t >= 3600 else f'{t // 60}:{t % 60:02d}'
+
+
+def font_file():
+    for p in ('C:/Windows/Fonts/arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/Library/Fonts/Arial.ttf'):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def to_pdf(path, tmp):
+    """One source file -> a PDF document (or None, with the reason)."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == '.pdf':
+        return pymupdf.open(path), None
+    if ext in IMG_EXT:
+        img = pymupdf.open(path)
+        doc = pymupdf.open('pdf', img.convert_to_pdf())
+        return doc, None
+    if ext in TXT_EXT:
+        doc = pymupdf.open()
+        text = open(path, encoding='utf-8', errors='replace').read()
+        story = pymupdf.Story(html='<pre style="font-family: sans-serif; font-size: 11pt; white-space: pre-wrap">'
+                              + text.replace('&', '&amp;').replace('<', '&lt;') + '</pre>')
+        out = os.path.join(tmp, os.path.basename(path) + '.pdf')
+        writer = pymupdf.DocumentWriter(out)
+        rect = pymupdf.paper_rect('a4')
+        more = True
+        while more:
+            dev = writer.begin_page(rect)
+            more, _ = story.place(rect + (50, 50, -50, -50))
+            story.draw(dev)
+            writer.end_page()
+        writer.close()
+        return pymupdf.open(out), None
+    if ext in OFFICE_EXT:
+        office = shutil.which('soffice') or next((p for p in (r'C:\Program Files\LibreOffice\program\soffice.exe',
+                                                              r'C:\Program Files (x86)\LibreOffice\program\soffice.exe') if os.path.exists(p)), None)
+        if not office:
+            return None, 'LibreOffice is not installed (winget install -e --id TheDocumentFoundation.LibreOffice), so it could not be converted'
+        subprocess.run([office, '--headless', '--convert-to', 'pdf', '--outdir', tmp, path], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+        out = os.path.join(tmp, os.path.splitext(os.path.basename(path))[0] + '.pdf')
+        if os.path.exists(out):
+            return pymupdf.open(out), None
+        return None, 'LibreOffice could not convert it'
+    return None, 'this file type is not shown in the combined PDF'
+
+
+# search with ligatures expanded ("fi" -> f, i) and words hyphenated across lines joined
+FLAGS = pymupdf.TEXT_DEHYPHENATE | pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP
+
+
+def find_quote(page, quote):
+    """Quads of `quote` on the page: the whole quote, else its pieces (line breaks, hyphenation)."""
+    q = ' '.join(quote.split())
+    hits = page.search_for(q, quads=True, flags=FLAGS)
+    if hits:
+        return hits
+    words = q.split()
+    if len(words) < 4:
+        return []
+    found, total = [], 0
+    for i in range(0, len(words), 5):  # pieces of 5 words; most fit on one line
+        piece = ' '.join(words[i:i + 5])
+        if len(piece) < 12 and i:
+            continue
+        total += 1
+        h = page.search_for(piece, quads=True, flags=FLAGS)
+        if h:
+            found += h[:1]
+    return found if total and len(found) * 2 >= total else []
+
+
+def main():
+    sys.stdout.reconfigure(errors='replace')
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dest', help='library folder (default: "library" in config.json)')
+    a = ap.parse_args()
+    cfg = json.load(open('config.json', encoding='utf-8'))
+    title = cfg['title']
+    dest = os.path.expanduser(a.dest or cfg.get('library', 'out'))
+    src_dir = 'source'
+    if not os.path.isdir(src_dir) or not os.listdir(src_dir):
+        sys.exit('no source/ folder with the source files: nothing to do')
+    sources = sorted(f for f in os.listdir(src_dir) if os.path.isfile(os.path.join(src_dir, f)) and not f.startswith('.'))
+    out_dir = os.path.join(dest, f'Source - {safe(title)}')
+    os.makedirs(out_dir, exist_ok=True)
+    for f in sources:  # the originals, as the user gave them
+        shutil.copy2(os.path.join(src_dir, f), os.path.join(out_dir, f))
+
+    chapters = script_chapters()
+    starts = chapter_starts(os.path.join(dest, f'{safe(title)}.chapters.vtt'))
+    marks = json.load(open('source_map.json', encoding='utf-8'))['marks'] if os.path.exists('source_map.json') else []
+
+    fontfile = font_file()
+    face = 'body' if fontfile else 'helv'
+    def text(page, xy, s, size=10, col=(0, 0, 0)):
+        page.insert_text(xy, s, fontsize=size, fontname=face, fontfile=fontfile, color=col)
+
+    book = pymupdf.open()
+    start_page = {}  # source file -> first page index in the book
+    skipped = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in sources:
+            doc, why = to_pdf(os.path.join(src_dir, f), tmp)
+            if doc is None:
+                skipped.append((f, why))
+                continue
+            start_page[f] = len(book)
+            book.insert_pdf(doc)
+
+    # ---- marks
+    missing = []
+    uses = {}  # chapter -> [(source, page index in book)]
+    labels = {}  # page index -> label rects already drawn
+    for m in marks:
+        ch, para, src = int(m['chapter']), int(m.get('para', 0)), m['source']
+        kind = m.get('kind', 'used')
+        col = color(ch)
+        label = f'C{ch} ¶{para}' if para else f'C{ch}'
+        ch_title = chapters[ch - 1][0] if 0 < ch <= len(chapters) else ''
+        para_text = chapters[ch - 1][1][para - 1] if 0 < ch <= len(chapters) and 0 < para <= len(chapters[ch - 1][1]) else ''
+        info = f'Chapter {ch}: {ch_title}' + (f'\nParagraph {para}: {para_text[:220]}…' if para_text else '')
+        if src not in start_page:
+            missing.append((m, 'source file not in the combined PDF'))
+            continue
+        first = start_page[src]
+        last = min((start_page[s] for s in start_page if start_page[s] > first), default=len(book)) - 1
+        pages = [first + int(m['page']) - 1] if m.get('page') else range(first, last + 1)
+        placed = None
+        for pi in pages:
+            if not first <= pi <= last:
+                continue
+            page = book[pi]
+            if kind == 'figure':
+                rects = [r for img in page.get_images(full=True) for r in page.get_image_rects(img[0])]
+                rects = rects or [page.rect + (6, 6, -6, -6)]
+                for r in rects:
+                    annot = page.add_rect_annot(r)
+                    annot.set_colors(stroke=col)
+                    annot.set_border(width=2.5)
+                    annot.set_info(content=info + (f"\n{m['note']}" if m.get('note') else ''), title='Kokoromake')
+                    annot.update()
+                placed = (pi, rects[0])
+                break
+            quads = find_quote(page, m.get('quote', ''))
+            if not quads:
+                continue
+            annot = page.add_underline_annot(quads) if kind == 'key' else page.add_highlight_annot(quads)
+            annot.set_colors(stroke=col)
+            annot.set_info(content=info, title='Kokoromake')
+            annot.update(opacity=0.9 if kind == 'key' else 0.35)
+            placed = (pi, quads[0].rect)
+            break
+        if not placed:
+            missing.append((m, 'quote not found' if kind != 'figure' else 'page not found'))
+            continue
+        pi, r = placed
+        page = book[pi]
+        # label in the page margin (left if there is room, else right), level with the mark,
+        # moved down while it would overlap another label
+        w, h = 27, 10
+        x = 1 if r.x0 >= w + 2 else page.rect.width - w - 1
+        box = pymupdf.Rect(x, r.y0, x + w, r.y0 + h)
+        taken = labels.setdefault(pi, [])
+        while any(box.intersects(t) for t in taken):
+            box += (0, h + 1, 0, h + 1)
+        taken.append(box)
+        page.draw_rect(box, color=col, fill=col, width=0)
+        text(page, (box.x0 + 2, box.y1 - 2.3), label, 6.5, (1, 1, 1))
+        uses.setdefault(ch, []).append((src, pi))
+
+    # ---- front pages: legend + index (inserted before the sources)
+    front = pymupdf.open()
+    pg = front.new_page(width=595, height=842)
+    y = 60
+    text(pg, (50, y), title, 18); y += 22
+    text(pg, (50, y), 'Source material, marked where the script uses it', 11, (0.35, 0.35, 0.35)); y += 28
+    for kind_txt, how in (('highlight', 'used: the script tells this part'), ('underline', 'key point: stated in the script (definitions, names, dates)'),
+                          ('box', 'figure: shown in the video')):
+        sw = pymupdf.Rect(50, y - 9, 80, y + 2)
+        if kind_txt == 'highlight':
+            pg.draw_rect(sw, color=None, fill=(1, 0.85, 0.3), fill_opacity=0.6)
+        elif kind_txt == 'underline':
+            pg.draw_line((50, y + 2), (80, y + 2), color=(0.2, 0.2, 0.2), width=1.5)
+        else:
+            pg.draw_rect(sw, color=(0.2, 0.2, 0.2), width=1.5)
+        text(pg, (90, y), f'{kind_txt}: {how}', 10); y += 18
+    text(pg, (50, y + 4), 'Colour = chapter; the label (C3 ¶2) = chapter and paragraph of the script.', 10, (0.35, 0.35, 0.35)); y += 34
+    text(pg, (50, y), 'Chapters', 13); y += 20
+    links = []
+    for i, (ch_title, _) in enumerate(chapters, 1):
+        if y > 790:
+            pg = front.new_page(width=595, height=842); y = 60
+        pg.draw_rect(pymupdf.Rect(50, y - 9, 62, y + 2), color=None, fill=color(i))
+        t = f'{i}. {ch_title}' + (f'  ({clock(starts[i - 1])})' if i - 1 < len(starts) else '')
+        text(pg, (70, y), t[:90], 10)
+        refs = sorted({(s, p) for s, p in uses.get(i, [])}, key=lambda x: x[1])
+        y += 14
+        line = '   ' + ('  ·  '.join(f'{s} p.{p - start_page[s] + 1}' for s, p in refs) if refs else 'no marks')
+        text(pg, (70, y), line[:110], 8.5, (0.35, 0.35, 0.35))
+        for s, p in refs[:1]:
+            links.append((front.page_count - 1, pymupdf.Rect(50, y - 24, 545, y + 3), p))
+        y += 18
+    if skipped or missing:
+        y += 10
+        if y > 760:
+            pg = front.new_page(width=595, height=842); y = 60
+        text(pg, (50, y), 'Not in this PDF / not found', 13, (0.7, 0.1, 0.1)); y += 18
+        lines = [f'{f}: {why}. It is in the Source folder.' for f, why in skipped]
+        lines += [f"C{m['chapter']} ¶{m.get('para', '')} · {m['source']}: {why}: “{(m.get('quote') or m.get('note') or '')[:90]}”" for m, why in missing]
+        for line in lines:
+            while line:
+                if y > 800:
+                    pg = front.new_page(width=595, height=842); y = 60
+                cut = line if len(line) <= 105 else line[:line.rfind(' ', 0, 105)]
+                text(pg, (50, y), cut, 8.5); y += 12
+                line = line[len(cut):].strip()
+                if line:
+                    line = '    ' + line
+            y += 2
+    n_front = front.page_count
+    book.insert_pdf(front, start_at=0)
+    for fp, rect, target in links:
+        book[fp].insert_link({'kind': pymupdf.LINK_GOTO, 'from': rect, 'page': target + n_front})
+    toc = [[1, 'Chapters and legend', 1]] + [[1, f, start_page[f] + n_front + 1] for f in sources if f in start_page]
+    book.set_toc(toc)
+    book.set_metadata({'title': f'{title} - Source (marked)', 'author': 'Kokoromake'})
+    out = os.path.join(out_dir, f'{safe(title)} - Source (marked).pdf')
+    book.save(out, garbage=3, deflate=True)
+    print(f'source -> {out_dir}  ({len(sources)} files; {len(marks) - len(missing)}/{len(marks)} marks placed'
+          + (f'; not in the PDF: {", ".join(f for f, _ in skipped)}' if skipped else '') + ')')
+    for m, why in missing:
+        print(f"  not placed: C{m['chapter']} ¶{m.get('para', '')} {m['source']}: {why}: {(m.get('quote') or '')[:60]}")
+
+
+if __name__ == '__main__':
+    main()
+```
+
+## 10. Study zip and the Remote repo
+
+The finished pack goes to the user's private GitHub repo **House-of-Piety/Remote**, so Chapter Player lists it under Online packs (each file opens on its own; a corrected file later updates alone). The repo keeps every pack both ways: `<name>.zip` and the folder `<name>/` with the same files, kept in step by the repo's own `push-packs.py`. Do this at the end of every job unless the user says not to; with "One file per chapter" the zip holds all the chapter files.
+
+Run this from the job folder (Python standard library + git; the user's GitHub account must be able to push to the repo):
+
+```python
+import json, os, pathlib, re, shutil, subprocess, sys, zipfile
+sys.stdout.reconfigure(errors='replace')
+cfg = json.load(open('config.json', encoding='utf-8'))
+name = ' '.join(re.sub(r'[^\w\- ]', '', cfg['title']).split())          # same as safe() in render.py
+lib = pathlib.Path(os.path.expanduser(cfg.get('library', 'out')))
+
+# 1. the study zip: every file of the pack (media, .vtt, PDFs, practice pages, quiz) + the Source folder
+keep = ('.mp4', '.m4b', '.vtt', '.pdf', '.html', '.json')
+files = sorted(f for f in lib.iterdir() if f.is_file() and f.name.startswith(name) and f.name.lower().endswith(keep))
+src = lib / f'Source - {name}'
+zpath = lib / f'{name}.zip'
+with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:              # STORED: the app plays straight out of it
+    for f in files:
+        z.write(f, f.name)                                                # flat: no folder for the pack itself
+    if src.is_dir():
+        for f in sorted(src.rglob('*')):
+            if f.is_file():
+                z.write(f, f'{src.name}/{f.relative_to(src).as_posix()}')
+assert zipfile.ZipFile(zpath).testzip() is None
+print('zip:', zpath, [f.name for f in files], '+ Source' if src.is_dir() else '')
+
+# 2. upload: copy the zip into the local clone of the Remote repo and run its push-packs.py
+remote = pathlib.Path.home() / 'Desktop' / 'Remote'
+if not (remote / 'push-packs.py').exists():
+    subprocess.run(['git', 'clone', 'https://github.com/House-of-Piety/Remote.git', str(remote)], check=True)
+subprocess.run(['git', 'pull', '--ff-only'], cwd=remote, check=False)
+# group folder: an existing one whose name starts the title ("Historia" for "Historia del Diseño - Tema 4"),
+# else the part of the title before the first " - "
+groups = [d.name for d in remote.iterdir() if d.is_dir() and not d.name.startswith('.') and d.name != 'zips-done'
+          and name.lower().startswith(d.name.lower()) and not (remote / d.name / f'{d.name}.zip').exists()]
+group = max(groups, key=len) if groups else name.split(' - ')[0]
+(remote / group).mkdir(exist_ok=True)
+shutil.copy2(zpath, remote / group / zpath.name)
+r = subprocess.run([sys.executable, 'push-packs.py'], cwd=remote, capture_output=True, text=True, encoding='utf-8', errors='replace')
+print(r.stdout, r.stderr)
+```
+
+- push-packs.py unpacks the zip into `<group>/<name>/` (Source subfolder included), keeps the zip next to it, splits anything over 90 MiB into `.001` parts, commits and pushes. Running it again with an updated zip updates only what changed.
+- If the clone or the push fails (no GitHub access on this machine), say so and give the user the zip's path: they copy it into their `Remote` folder (any subfolder) and double-click `push-packs.cmd`.
+- Tell the user the group folder and that the pack is under Online packs in Chapter Player (Refresh).

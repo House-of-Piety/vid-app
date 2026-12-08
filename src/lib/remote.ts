@@ -18,7 +18,7 @@
  * The app never uploads anything: it only reads the repo.
  */
 import { idbDelete, kvGet, kvSet } from './idb';
-import { isDocName, isMediaName, mimeOf, type NamedFile } from './media';
+import { isDocName, isJunkName, isMediaName, isSourceFolder, sourceOf, typeForName, type NamedFile } from './media';
 
 export interface RemoteConfig {
   /** "owner/name" */
@@ -47,6 +47,8 @@ export interface RemoteFile {
   size: number;
   parts: RemotePart[];
   version: string;
+  /** Subfolder inside the pack ('' = the pack folder itself; "Source - X" = its source material). */
+  sub: string;
 }
 
 export interface RemotePack {
@@ -108,19 +110,26 @@ const versionOf = (parts: RemotePart[]) => parts.map((p) => p.sha).join(',');
 export function packsFromTree(tree: TreeEntry[]): RemotePack[] {
   const blobs = tree.filter((e) => e.type === 'blob');
   const packs: RemotePack[] = [];
-  for (const [path, parts] of joinParts(blobs, (p) => /\.zip$/i.test(p))) {
+  for (const [path, parts] of joinParts(blobs, (p) => /\.zip$/i.test(p) && !isSourceFolder(split(p).folder))) {
     packs.push({ kind: 'zip', path, ...split(path), size: sizeOf(parts), parts, files: [], version: versionOf(parts) });
   }
   const byDir = new Map<string, RemoteFile[]>();
-  for (const [path, parts] of joinParts(blobs, (p) => packFile(split(p).name))) {
+  const keepFile = (p: string) => {
+    const { name, folder } = split(p);
+    return !isJunkName(name) && (packFile(name) || isSourceFolder(folder));
+  };
+  for (const [path, parts] of joinParts(blobs, keepFile)) {
     const { name, folder } = split(path);
-    if (!folder) continue; // loose files at the top (README etc.) are not a pack
-    const files = byDir.get(folder) ?? [];
-    files.push({ path, name, size: sizeOf(parts), parts, version: versionOf(parts) });
-    byDir.set(folder, files);
+    // files of a pack's Source subfolder belong to the pack itself
+    const src = sourceOf(folder);
+    const dir = src.source ? src.pack : folder;
+    if (!dir) continue; // loose files at the top (README etc.) are not a pack
+    const files = byDir.get(dir) ?? [];
+    files.push({ path, name, size: sizeOf(parts), parts, version: versionOf(parts), sub: src.source ? folder.slice(dir.length + 1) : '' });
+    byDir.set(dir, files);
   }
   for (const [dir, files] of byDir) {
-    if (!files.some((f) => isMediaName(f.name) || isDocName(f.name))) continue;
+    if (!files.some((f) => f.sub || isMediaName(f.name) || isDocName(f.name))) continue;
     files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     packs.push({
       kind: 'folder',
@@ -278,9 +287,7 @@ async function downloadParts(
   }
 }
 
-const typeOf = (name: string) =>
-  mimeOf(name) ||
-  (/\.pdf$/i.test(name) ? 'application/pdf' : /\.html?$/i.test(name) ? 'text/html' : /\.vtt$/i.test(name) ? 'text/vtt' : 'application/json');
+const typeOf = typeForName;
 
 /** Files opened online this session, by version: opening one again doesn't download it again. */
 const opened = new Map<string, Promise<File>>();
@@ -304,7 +311,7 @@ export const isFetched = (file: RemoteFile) => opened.has(file.version);
 
 /** A folder pack's files as NamedFiles (folder = the pack's name); nothing is downloaded until `get()`. */
 export function remoteNamedFiles(cfg: RemoteConfig, pack: RemotePack): NamedFile[] {
-  return pack.files.map((f) => ({ name: f.name, folder: pack.name, size: f.size, get: () => fetchRemoteFile(cfg, f) }));
+  return pack.files.map((f) => ({ name: f.name, folder: f.sub ? `${pack.name}/${f.sub}` : pack.name, size: f.size, get: () => fetchRemoteFile(cfg, f) }));
 }
 
 // ---------------------------------------------------------------- settings on this device

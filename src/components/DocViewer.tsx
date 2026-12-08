@@ -8,7 +8,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { NamedFile } from '../lib/media';
-import { isPdfName } from '../lib/media';
+import { formatBytes, isHtmlName, isImageName, isPdfName, isTextName, kindLabel } from '../lib/media';
+import { saveFile } from '../lib/zipMedia';
 import { displayTitle } from '../lib/cover';
 import { ReadAlong } from './ReadAlong';
 import { Icon } from './Icons';
@@ -21,7 +22,68 @@ export function DocViewer({ doc, onClose }: { doc: NamedFile; onClose: () => voi
       </div>
     );
   }
-  return <PracticeView doc={doc} onClose={onClose} />;
+  if (isHtmlName(doc.name)) return <PracticeView doc={doc} onClose={onClose} />;
+  return <FileView doc={doc} onClose={onClose} />;
+}
+
+/** Images and text shown in the app; anything else (Word, slides…) can be saved to the device. */
+function FileView({ doc, onClose }: { doc: NamedFile; onClose: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let u: string | null = null;
+    let cancelled = false;
+    void doc.get().then(async (f) => {
+      if (cancelled) return;
+      if (isImageName(doc.name)) setUrl((u = URL.createObjectURL(f)));
+      else if (isTextName(doc.name)) setText(await f.text());
+    });
+    return () => {
+      cancelled = true;
+      if (u) URL.revokeObjectURL(u);
+    };
+  }, [doc]);
+  async function save() {
+    try {
+      const r = await saveFile(await doc.get());
+      setNote(r === 'cancelled' ? null : r === 'shared' ? 'Shared.' : 'Saved.');
+    } catch (e) {
+      setNote(`Couldn't save: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  return (
+    <div className="doc-view">
+      <header className="doc-bar">
+        <button className="icon-btn" onClick={onClose} aria-label="Back">
+          <Icon name="back" />
+        </button>
+        <span className="doc-title">{doc.name}</span>
+        <button className="icon-btn" onClick={() => void save()} aria-label="Save to device" title="Save to device (Files / Downloads)">
+          <Icon name="download" />
+        </button>
+      </header>
+      {url ? (
+        <div className="file-view">
+          <img src={url} alt={doc.name} />
+        </div>
+      ) : text !== null ? (
+        <pre className="file-view text">{text}</pre>
+      ) : (
+        <div className="file-view other">
+          <Icon name="file" size={48} />
+          <p>
+            {kindLabel(doc.name)} · {formatBytes(doc.size)}
+          </p>
+          <p className="muted small">The app can't show this type of file. Save it to the device and open it there.</p>
+          <button className="btn primary" onClick={() => void save()}>
+            <Icon name="download" size={18} /> Save to device
+          </button>
+        </div>
+      )}
+      {note && <p className="muted small file-note">{note}</p>}
+    </div>
+  );
 }
 
 const storeKey = (doc: NamedFile) => `practice:${doc.name.normalize('NFC').toLowerCase()}`;

@@ -120,3 +120,38 @@ describe('read-along PDF names', () => {
     expect(groupFiles([nf('Tema 4.mp4'), nf('Tema 40.pdf')])[0].getPdf).toBeUndefined();
   });
 });
+
+describe('Source subfolder', () => {
+  it('sourceOf: "Source - <pack>", "<pack> - Source", "Fuentes" belong to the folder above', async () => {
+    const { sourceOf } = await import('../src/lib/media');
+    expect(sourceOf('H/Tema 4/Source - Tema 4')).toEqual({ pack: 'H/Tema 4', source: true });
+    expect(sourceOf('H/Tema 4/Tema 4 - Source/imgs')).toEqual({ pack: 'H/Tema 4', source: true });
+    expect(sourceOf('Tema 4/Fuentes')).toEqual({ pack: 'Tema 4', source: true });
+    expect(sourceOf('H/Resources')).toEqual({ pack: 'H/Resources', source: false });
+    expect(sourceOf('H/Opensource talk')).toEqual({ pack: 'H/Opensource talk', source: false });
+  });
+  it('a zip with a Source folder: media and documents at the top, every Source file kept as a document', async () => {
+    const { docsFrom } = await import('../src/lib/media');
+    const zip = await writeZip([
+      { name: 'Tema 4.m4b', data: new Blob([fx('sample.m4b')]) },
+      { name: 'Tema 4 - Guion.pdf', data: new Blob(['%PDF']) },
+      { name: 'Source - Tema 4/Apuntes.pdf', data: new Blob(['%PDF a']) },
+      { name: 'Source - Tema 4/slide 1.png', data: new Blob(['png']) },
+      { name: 'Source - Tema 4/notes.docx', data: new Blob(['docx']) },
+      { name: 'Source - Tema 4/.DS_Store', data: new Blob(['x']) },
+      { name: 'other/junk.docx', data: new Blob(['no']) },
+    ]);
+    const files = await namedFromZip(new File([zip], 'Tema 4.zip'));
+    const items = groupFiles(files);
+    expect(items).toHaveLength(1);
+    expect((await items[0].getPdf!()).name).toBe('Tema 4 - Guion.pdf'); // the source PDF is not the read-along text
+    const docs = docsFrom(files);
+    expect(docs.map((d) => `${d.folder}|${d.name}`).sort()).toEqual([
+      'Tema 4/Source - Tema 4|Apuntes.pdf',
+      'Tema 4/Source - Tema 4|notes.docx',
+      'Tema 4/Source - Tema 4|slide 1.png',
+      'Tema 4|Tema 4 - Guion.pdf',
+    ]);
+    expect((await docs.find((d) => d.name === 'slide 1.png')!.get()).type).toBe('image/png');
+  });
+});

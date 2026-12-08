@@ -1,6 +1,6 @@
 /** "Open folder" library for Chrome/Edge (File System Access API). */
 import { kvGet, kvSet } from './idb';
-import { groupFiles, type MediaItem, type NamedFile, isDocName, isMediaName, docsFrom } from './media';
+import { groupFiles, type MediaItem, type NamedFile, isDocName, isJunkName, isMediaName, isSourceFolder, docsFrom } from './media';
 import { isZipName, namedFromZip } from './zipMedia';
 
 type PermState = 'granted' | 'denied' | 'prompt';
@@ -63,7 +63,8 @@ export async function scanFolder(dir: FileSystemDirectoryHandle, maxDepth = 8): 
           }
           continue;
         }
-        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json') && !isDocName(entry.name)) continue;
+        if (isJunkName(entry.name)) continue;
+        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json') && !isDocName(entry.name) && !isSourceFolder(path)) continue;
         const file = await fh.getFile();
         found.push({ name: entry.name, folder: path, size: file.size, get: () => fh.getFile() });
       }

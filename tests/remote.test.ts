@@ -72,6 +72,24 @@ describe('packsFromTree', () => {
     expect(packs[0].zip).toBeUndefined();
   });
 
+  it('a Source subfolder belongs to its pack (any file type), not a pack of its own', () => {
+    const packs = packsFromTree([
+      blob('H/Tema 4/Tema 4.mp4', 30),
+      blob('H/Tema 4/Source - Tema 4/Apuntes.pdf', 2),
+      blob('H/Tema 4/Source - Tema 4/slide.png', 1),
+      blob('H/Tema 4/Source - Tema 4/Tema 4 - Source (marked).pdf', 3),
+      blob('H/Tema 4/Source - Tema 4/old.zip', 3),
+    ]);
+    expect(packs.map((p) => p.path)).toEqual(['H/Tema 4']);
+    expect(packs[0].files.map((f) => `${f.sub}|${f.name}`)).toEqual([
+      'Source - Tema 4|Apuntes.pdf',
+      'Source - Tema 4|old.zip',
+      'Source - Tema 4|slide.png',
+      'Source - Tema 4|Tema 4 - Source (marked).pdf',
+      '|Tema 4.mp4',
+    ]);
+  });
+
   it('validRepo', () => {
     expect(validRepo('House-of-Piety/Remote')).toBe(true);
     expect(validRepo(' a.b/c_d ')).toBe(true);
