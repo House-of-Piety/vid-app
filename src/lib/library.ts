@@ -1,6 +1,6 @@
 /** "Open folder" library for Chrome/Edge (File System Access API). */
 import { kvGet, kvSet } from './idb';
-import { groupFiles, type MediaItem, type NamedFile, isMediaName } from './media';
+import { groupFiles, type MediaItem, type NamedFile, isDocName, isMediaName, docsFrom } from './media';
 import { isZipName, namedFromZip } from './zipMedia';
 
 type PermState = 'granted' | 'denied' | 'prompt';
@@ -46,7 +46,7 @@ export async function folderPermission(dir: FileSystemDirectoryHandle, request =
 }
 
 /** Recursively scan a folder for media and .vtt sidecars. */
-export async function scanFolder(dir: FileSystemDirectoryHandle, maxDepth = 8): Promise<MediaItem[]> {
+export async function scanFolder(dir: FileSystemDirectoryHandle, maxDepth = 8): Promise<{ items: MediaItem[]; docs: NamedFile[] }> {
   const found: NamedFile[] = [];
   async function walk(d: FileSystemDirectoryHandle, path: string, depth: number) {
     for await (const entry of d.values()) {
@@ -63,12 +63,12 @@ export async function scanFolder(dir: FileSystemDirectoryHandle, maxDepth = 8): 
           }
           continue;
         }
-        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json') && !lower.endsWith('.pdf')) continue;
+        if (!isMediaName(entry.name) && !lower.endsWith('.vtt') && !lower.endsWith('.quiz.json') && !isDocName(entry.name)) continue;
         const file = await fh.getFile();
         found.push({ name: entry.name, folder: path, size: file.size, get: () => fh.getFile() });
       }
     }
   }
   await walk(dir, '', 0);
-  return groupFiles(found);
+  return { items: groupFiles(found), docs: docsFrom(found) };
 }

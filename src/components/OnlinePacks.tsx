@@ -1,34 +1,74 @@
 import { useEffect, useMemo, useState } from 'react';
-import { formatBytes } from '../lib/media';
+import { baseOf, docsFrom, formatBytes, groupFiles, isDocName, isMediaName, isPdfName, isQuizName, matchPdfs, type MediaItem, type NamedFile } from '../lib/media';
+import { normalizeName } from '../lib/resume';
+import { displayTitle } from '../lib/cover';
+import {
+  deleteImported,
+  importedToDoc,
+  importedToMedia,
+  isDocItem,
+  replaceSidecars,
+  type ImportedItem,
+  type Role,
+} from '../lib/importStore';
 import {
   clearRemoteTemp,
   downloadPack,
+  fetchRemoteFile,
+  isFetched,
   listPacks,
   loadDownloaded,
+  loadKeptVersions,
   loadRemoteConfig,
   markDownloaded,
+  markKeptVersions,
+  remoteNamedFiles,
   saveRemoteConfig,
   validRepo,
   type RemoteConfig,
+  type RemoteFile,
   type RemotePack,
 } from '../lib/remote';
+import { cacheQuiz } from '../lib/quiz/store';
+import type { Quiz } from '../lib/quiz/types';
 import { Icon } from './Icons';
+import { PackView, sidecarList, type PackRow } from './PackView';
 
 interface Props {
   visible: boolean;
-  /** Unpack a downloaded zip into "Kept in app". `onProgress` gets 0–1. Returns how many media files were kept. */
+  /** Unpack a downloaded zip into "Kept in app". `onProgress` gets 0–1. Returns how many files were kept. */
   keepZip: (zip: File, onProgress: (p: number) => void) => Promise<number>;
+  /** Keep media + documents (already kept ones skipped). */
+  keepPack: (media: MediaItem[], docs: NamedFile[], onProgress: (p: number) => void) => Promise<number>;
+  kept: ImportedItem[];
+  onOpen: (item: MediaItem) => void;
+  onOpenDoc: (doc: NamedFile) => void;
+  onStudy: (quiz: Quiz, warnings: string[], item?: MediaItem) => void;
+  onQuizzesChanged: () => Promise<void>;
   onMessage: (m: string) => void;
 }
 
-type Busy = { path: string; phase: 'download' | 'save'; p: number };
+type Busy = { key: string; label: string; p: number };
 
-/** "Online packs": study zips in a private GitHub repo, downloaded straight into Kept in app. */
-export function OnlinePacks({ visible, keepZip, onMessage }: Props) {
+const sameName = (a: string, b: string) => normalizeName(a) === normalizeName(b);
+
+/** Which sidecar of a media file a file is (by name). */
+function roleOf(name: string): Exclude<Role, 'media'> | null {
+  const l = name.toLowerCase();
+  if (l.endsWith('.chapters.vtt')) return 'chapters';
+  if (l.endsWith('.vtt')) return 'captions';
+  if (l.endsWith('.quiz.json')) return 'quiz';
+  if (l.endsWith('.pdf')) return 'pdf';
+  return null;
+}
+
+/** "Online packs": study packs in a private GitHub repo — browse, open one file online, keep, update. */
+export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDoc, onStudy, onQuizzesChanged, onMessage }: Props) {
   const [cfg, setCfg] = useState<RemoteConfig | null | undefined>(undefined);
   const [form, setForm] = useState<{ repo: string; token: string } | null>(null);
   const [packs, setPacks] = useState<RemotePack[] | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
+  const [versions, setVersions] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
@@ -36,6 +76,8 @@ export function OnlinePacks({ visible, keepZip, onMessage }: Props) {
   useEffect(() => {
     void loadRemoteConfig().then((c) => setCfg(c ?? null));
     void loadDownloaded().then(setDone);
+    void loadKeptVersions().then(setVersions);
+    void clearRemoteTemp(true); // files opened online last time
   }, []);
 
   async function refresh(c = cfg) {
@@ -78,20 +120,21 @@ export function OnlinePacks({ visible, keepZip, onMessage }: Props) {
   }
 
   async function disconnect() {
-    if (!confirm('Disconnect the repo and delete the token from this device? Downloaded packs stay in Kept in app.')) return;
+    if (!confirm('Disconnect the repo and delete the token from this device? Packs you kept stay in Kept in app.')) return;
     await saveRemoteConfig(null);
     setCfg(null);
     setPacks(null);
     setError(null);
   }
 
-  async function get(pack: RemotePack) {
+  /** Old-style zip pack: download the whole zip into Kept in app. */
+  async function getZip(pack: RemotePack) {
     if (!cfg) return;
-    setBusy({ path: pack.path, phase: 'download', p: 0 });
+    setBusy({ key: pack.path, label: 'Downloading', p: 0 });
     try {
-      const zip = await downloadPack(cfg, pack, (p) => setBusy({ path: pack.path, phase: 'download', p }));
-      setBusy({ path: pack.path, phase: 'save', p: 0 });
-      const n = await keepZip(zip, (p) => setBusy({ path: pack.path, phase: 'save', p }));
+      const zip = await downloadPack(cfg, pack, (p) => setBusy({ key: pack.path, label: 'Downloading', p }));
+      setBusy({ key: pack.path, label: 'Saving', p: 0 });
+      const n = await keepZip(zip, (p) => setBusy({ key: pack.path, label: 'Saving', p }));
       await markDownloaded(pack);
       setDone(await loadDownloaded());
       onMessage(`“${pack.name}” downloaded: ${n === 1 ? '1 file' : `${n} files`} now in Kept in app (works offline).`);
@@ -103,7 +146,7 @@ export function OnlinePacks({ visible, keepZip, onMessage }: Props) {
     }
   }
 
-  const groups = useMemo(() => {
+  const byFolder = useMemo(() => {
     const m = new Map<string, RemotePack[]>();
     for (const p of packs ?? []) m.set(p.folder, [...(m.get(p.folder) ?? []), p]);
     return [...m.entries()];
@@ -129,7 +172,7 @@ export function OnlinePacks({ visible, keepZip, onMessage }: Props) {
 
       {!cfg && !form && (
         <p className="muted small">
-          Download study zips from your private GitHub repo straight into the app.{' '}
+          Browse and download study packs from your private GitHub repo.{' '}
           <button className="linkish small" onClick={() => setForm({ repo: 'House-of-Piety/Remote', token: '' })}>
             Connect a repo
           </button>
@@ -174,47 +217,308 @@ export function OnlinePacks({ visible, keepZip, onMessage }: Props) {
 
       {error && <p className="remote-error small">{error}</p>}
 
-      {cfg && packs && packs.length === 0 && <p className="muted small">No .zip files in {cfg.repo} yet.</p>}
+      {cfg && packs && packs.length === 0 && <p className="muted small">No packs in {cfg.repo} yet.</p>}
       {cfg && !packs && !loading && !error && <p className="muted small">Connected to {cfg.repo}. Tap Refresh to list the packs.</p>}
 
-      {groups.map(([folder, list]) => (
-        <details key={folder} open>
-          <summary>
-            <Icon name="cloud" size={16} /> {folder || cfg?.repo} <span className="muted small">({list.length})</span>
-          </summary>
-          <ul className="list">
-            {list.map((p) => {
-              const got = done[p.path];
-              const b = busy?.path === p.path ? busy : null;
-              return (
-                <li key={p.path} className="row">
-                  <div className="row-main">
-                    <span className="row-title">{p.name.replace(/\.zip$/i, '')}</span>
-                    <span className="row-sub muted small">
-                      ZIP · {formatBytes(p.size)}
-                      {p.parts.length > 1 ? ` · ${p.parts.length} parts` : ''}
-                      {got ? (got === p.version ? ' · downloaded' : ' · updated since you downloaded it') : ''}
-                    </span>
-                    {b && (
-                      <span className="progress">
-                        <span style={{ width: `${b.p * 100}%` }} />
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    className="btn small-btn"
-                    disabled={!!busy}
-                    onClick={() => void get(p)}
-                    title="Download into Kept in app (works offline afterwards)"
-                  >
-                    {b ? `${b.phase === 'download' ? 'Downloading' : 'Saving'} ${Math.round(b.p * 100)}%` : got === p.version ? 'Download again' : 'Download'}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      ))}
+      {cfg &&
+        byFolder.map(([folder, list]) => (
+          <div key={folder} className="pack-group">
+            {folder && (
+              <h3 className="pack-group-title">
+                <Icon name="cloud" size={16} /> {folder}
+              </h3>
+            )}
+            {list.map((p) =>
+              p.kind === 'folder' ? (
+                <FolderPack
+                  key={p.path}
+                  cfg={cfg}
+                  pack={p}
+                  kept={kept}
+                  versions={versions}
+                  busy={busy}
+                  setBusy={setBusy}
+                  keepPack={keepPack}
+                  onKeptVersions={async (files) => {
+                    await markKeptVersions(cfg, files);
+                    setVersions(await loadKeptVersions());
+                  }}
+                  onOpen={onOpen}
+                  onOpenDoc={onOpenDoc}
+                  onStudy={onStudy}
+                  onQuizzesChanged={onQuizzesChanged}
+                  onMessage={onMessage}
+                />
+              ) : (
+                <ZipPack key={p.path} pack={p} got={done[p.path]} busy={busy} onGet={() => void getZip(p)} />
+              ),
+            )}
+          </div>
+        ))}
     </section>
+  );
+}
+
+function ZipPack({ pack, got, busy, onGet }: { pack: RemotePack; got?: string; busy: Busy | null; onGet: () => void }) {
+  const b = busy?.key === pack.path ? busy : null;
+  return (
+    <ul className="list">
+      <li className="row">
+        <div className="row-main">
+          <span className="row-title">
+            <Icon name="cloud" size={16} /> {pack.name.replace(/\.zip$/i, '')}
+          </span>
+          <span className="row-sub muted small">
+            ZIP pack · {formatBytes(pack.size)}
+            {pack.parts.length > 1 ? ` · ${pack.parts.length} parts` : ''}
+            {got ? (got === pack.version ? ' · downloaded' : ' · updated since you downloaded it') : ' · download it to see what’s inside'}
+          </span>
+          {b && (
+            <span className="progress">
+              <span style={{ width: `${b.p * 100}%` }} />
+            </span>
+          )}
+        </div>
+        <button className="btn small-btn" disabled={!!busy} onClick={onGet} title="Download into Kept in app (works offline afterwards)">
+          {b ? `${b.label} ${Math.round(b.p * 100)}%` : got === pack.version ? 'Download again' : 'Download'}
+        </button>
+      </li>
+    </ul>
+  );
+}
+
+interface FolderProps {
+  cfg: RemoteConfig;
+  pack: RemotePack;
+  kept: ImportedItem[];
+  versions: Record<string, string>;
+  busy: Busy | null;
+  setBusy: (b: Busy | null) => void;
+  keepPack: Props['keepPack'];
+  onKeptVersions: (files: RemoteFile[]) => Promise<void>;
+  onOpen: Props['onOpen'];
+  onOpenDoc: Props['onOpenDoc'];
+  onStudy: Props['onStudy'];
+  onQuizzesChanged: Props['onQuizzesChanged'];
+  onMessage: Props['onMessage'];
+}
+
+/** A folder pack: every file listed by type without downloading; open one online, keep all, update changed files. */
+function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKeptVersions, onOpen, onOpenDoc, onStudy, onQuizzesChanged, onMessage }: FolderProps) {
+  const named = useMemo(() => remoteNamedFiles(cfg, pack), [cfg, pack]);
+  const fileOf = useMemo(() => new Map(named.map((n, i) => [n, pack.files[i]])), [named, pack]);
+  const media = useMemo(() => groupFiles(named), [named]);
+  const docs = useMemo(() => docsFrom(named), [named]);
+  const quizFiles = useMemo(() => named.filter((n) => isQuizName(n.name)), [named]);
+
+  const inPack = kept.filter((k) => k.folder === pack.name);
+  const keptMedia = (name: string) => inPack.find((k) => !isDocItem(k) && sameName(k.name, name));
+  const keptDoc = (name: string) => inPack.find((k) => isDocItem(k) && sameName(k.name, name));
+  const isKept = inPack.length > 0;
+
+  /** Files that are new or changed since they were kept (only once something of the pack is kept). */
+  const changed = isKept
+    ? pack.files.filter((f) => {
+        const v = versions[`${cfg.repo}|${f.path}`];
+        if (v) return v !== f.version;
+        // kept before versions were recorded: compare what we can
+        if (isMediaName(f.name)) return !keptMedia(f.name) || keptMedia(f.name)!.size !== f.size;
+        if (isDocName(f.name)) return !keptDoc(f.name) || keptDoc(f.name)!.size !== f.size;
+        return false;
+      })
+    : [];
+  const b = busy?.key === pack.path ? busy : null;
+
+  /** Download (with progress on this pack), then do something with the file. */
+  async function fetchOne(n: NamedFile, label: string): Promise<File> {
+    const f = fileOf.get(n)!;
+    setBusy({ key: pack.path, label, p: 0 });
+    try {
+      return await fetchRemoteFile(cfg, f, (p) => setBusy({ key: pack.path, label, p }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function openMedia(m: MediaItem) {
+    const k = keptMedia(m.name);
+    if (k) return onOpen(importedToMedia(k));
+    const n = named.find((x) => x.get === m.getFile)!;
+    try {
+      await fetchOne(n, `Opening ${m.ext.toUpperCase()}`);
+      onOpen(m);
+    } catch (e) {
+      onMessage(`Couldn’t open “${m.name}”: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  async function openDoc(d: NamedFile) {
+    const k = keptDoc(d.name);
+    if (k) return onOpenDoc(importedToDoc(k));
+    try {
+      await fetchOne(d, 'Opening');
+      onOpenDoc(d);
+    } catch (e) {
+      onMessage(`Couldn’t open “${d.name}”: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  async function openQuiz(q: NamedFile) {
+    try {
+      const res = await cacheQuiz(await (await fetchOne(q, 'Opening')).text());
+      await onQuizzesChanged();
+      const m = media.find((x) => x.kind === 'video' && x.getQuizJson === q.get) ?? media.find((x) => x.getQuizJson === q.get);
+      const k = m && keptMedia(m.name);
+      onStudy(res.quiz, res.warnings, k ? importedToMedia(k) : m);
+    } catch (e) {
+      onMessage(`Couldn’t open the quiz: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  /** Download the given files (progress by bytes) so the copies below read them from the session cache. */
+  async function prefetch(files: NamedFile[], label: string) {
+    const total = files.reduce((s, f) => s + f.size, 0) || 1;
+    let doneBytes = 0;
+    for (const n of files) {
+      const f = fileOf.get(n)!;
+      await fetchRemoteFile(cfg, f, (p) => setBusy({ key: pack.path, label, p: (doneBytes + p * f.size) / total }));
+      doneBytes += f.size;
+    }
+  }
+
+  async function keepAll() {
+    setBusy({ key: pack.path, label: 'Downloading', p: 0 });
+    try {
+      await prefetch(named, 'Downloading');
+      for (const q of quizFiles) await cacheQuiz(await (await q.get()).text()).catch(() => undefined);
+      setBusy({ key: pack.path, label: 'Saving', p: 0 });
+      await keepPack(media, docs, (p) => setBusy({ key: pack.path, label: 'Saving', p }));
+      await onKeptVersions(pack.files);
+      await onQuizzesChanged();
+      onMessage(`“${pack.name}” is kept in the app (works offline).`);
+    } catch (e) {
+      onMessage(`Couldn’t keep “${pack.name}”: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Only the new / changed files: media and documents replaced, sidecars swapped inside the kept media. */
+  async function update() {
+    const files = named.filter((n) => changed.includes(fileOf.get(n)!));
+    setBusy({ key: pack.path, label: 'Downloading', p: 0 });
+    try {
+      await prefetch(files, 'Downloading');
+      setBusy({ key: pack.path, label: 'Updating', p: 0.5 });
+      const pdfOf = matchPdfs(named);
+      const newMedia: MediaItem[] = [];
+      const newDocs: NamedFile[] = [];
+      for (const n of files) {
+        if (isMediaName(n.name)) {
+          const old = keptMedia(n.name);
+          if (old) await deleteImported(old);
+          const m = media.find((x) => x.getFile === n.get);
+          if (m) newMedia.push(m);
+          continue;
+        }
+        if (isDocName(n.name)) {
+          const old = keptDoc(n.name);
+          if (old) await deleteImported(old);
+          newDocs.push(n);
+        }
+        if (isQuizName(n.name)) await cacheQuiz(await (await n.get()).text()).catch(() => undefined);
+        // sidecar of kept media files (not being replaced themselves): swap it in place
+        const role = roleOf(n.name);
+        if (!role) continue;
+        for (const m of media) {
+          const k = keptMedia(m.name);
+          if (!k || files.some((x) => x.get === m.getFile)) continue;
+          const belongs =
+            role === 'pdf'
+              ? [...pdfOf.entries()].some(([mf, pdf]) => pdf === n && mf.get === m.getFile)
+              : role === 'quiz'
+                ? m.getQuizJson === n.get
+                : role === 'chapters'
+                  ? m.getChaptersVtt === n.get
+                  : m.getCaptionsVtt === n.get;
+          if (belongs) await replaceSidecars(k, [{ role, file: await n.get() }]);
+        }
+      }
+      if (newMedia.length || newDocs.length) await keepPack(newMedia, newDocs, (p) => setBusy({ key: pack.path, label: 'Updating', p: 0.5 + p / 2 }));
+      await onKeptVersions(pack.files);
+      await onQuizzesChanged();
+      onMessage(`“${pack.name}” updated: ${files.map((f) => f.name).join(', ')}.`);
+    } catch (e) {
+      onMessage(`Couldn’t update “${pack.name}”: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const status = (n: NamedFile, keptItem: ImportedItem | undefined) => {
+    const f = fileOf.get(n)!;
+    if (changed.includes(f)) return keptItem ? 'update available' : 'new';
+    if (keptItem) return 'kept';
+    return isFetched(f) ? 'downloaded for now' : 'online';
+  };
+
+  const rows: PackRow[] = [
+    ...media.map((m): PackRow => {
+      const n = named.find((x) => x.get === m.getFile)!;
+      return {
+        key: `m:${m.name}`,
+        type: m.kind,
+        title: displayTitle(m.name),
+        detail: [`${m.ext.toUpperCase()} · ${formatBytes(m.size)}`, sidecarList(m), status(n, keptMedia(m.name))].filter(Boolean).join(' · '),
+        onOpen: busy ? undefined : () => void openMedia(m),
+      };
+    }),
+    ...docs.map((d): PackRow => {
+      const pdf = isPdfName(d.name);
+      return {
+        key: `d:${d.name}`,
+        type: pdf ? 'pdf' : 'practice',
+        title: displayTitle(d.name),
+        detail: `${pdf ? 'PDF' : 'Practice page (HTML)'} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name))}`,
+        onOpen: busy ? undefined : () => void openDoc(d),
+      };
+    }),
+    ...quizFiles.map(
+      (q): PackRow => ({
+        key: `q:${q.name}`,
+        type: 'quiz',
+        title: displayTitle(baseOf(q.name)),
+        detail: `Quiz · ${formatBytes(q.size)}${changed.includes(fileOf.get(q)!) ? ' · update available' : ''}`,
+        onOpen: busy ? undefined : () => void openQuiz(q),
+      }),
+    ),
+  ];
+
+  const keptAll = isKept && media.every((m) => keptMedia(m.name)) && docs.every((d) => keptDoc(d.name));
+  return (
+    <PackView
+      title={pack.name}
+      icon="cloud"
+      sub={`${pack.files.length} files · ${formatBytes(pack.size)} · ${
+        changed.length ? `${changed.length} update${changed.length === 1 ? '' : 's'}` : keptAll ? 'kept in app' : isKept ? 'partly kept' : 'online: tap a file to open it without keeping'
+      }${b ? ` · ${b.label} ${Math.round(b.p * 100)}%` : ''}`}
+      rows={rows}
+      progress={b ? b.p : null}
+      open={!isKept || changed.length > 0}
+      actions={
+        <>
+          {changed.length > 0 && (
+            <button className="btn small-btn primary" disabled={!!busy} onClick={() => void update()} title={`Download only: ${changed.map((f) => f.name).join(', ')}`}>
+              Update ({changed.length})
+            </button>
+          )}
+          {!keptAll && !changed.length && (
+            <button className="btn small-btn" disabled={!!busy} onClick={() => void keepAll()} title="Download everything into Kept in app (works offline afterwards)">
+              Keep in app
+            </button>
+          )}
+        </>
+      }
+    />
   );
 }

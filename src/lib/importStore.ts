@@ -7,10 +7,10 @@
  *  3. IndexedDB Blobs (anything else).
  */
 import { idbDelete, idbGet, idbGetAll, idbPut } from './idb';
-import { kindOf, extOf, type MediaItem } from './media';
+import { kindOf, extOf, isMediaName, type MediaItem, type NamedFile } from './media';
 
 export type Backend = 'opfs' | 'opfs-worker' | 'idb';
-type Role = 'media' | 'chapters' | 'captions' | 'quiz' | 'pdf';
+export type Role = 'media' | 'chapters' | 'captions' | 'quiz' | 'pdf';
 
 export interface ImportedFile {
   role: Role;
@@ -160,6 +160,59 @@ async function removeData(item: ImportedItem) {
     const imports = await root?.getDirectoryHandle(ROOT, { create: false }).catch(() => null);
     await imports?.removeEntry(item.id, { recursive: true }).catch(() => undefined);
   }
+}
+
+/** Keep a document on its own (read-along PDF, practice page): one file, stored with role 'media'. */
+export async function importDoc(doc: NamedFile, onProgress?: (p: number) => void): Promise<ImportedItem> {
+  const backend = await detectBackend();
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const file = await doc.get();
+  try {
+    await writeOne(backend, id, 'media', file, onProgress);
+  } catch (e) {
+    await removeData({ id, backend, files: [{ role: 'media' }] } as ImportedItem).catch(() => undefined);
+    throw e;
+  }
+  const item: ImportedItem = {
+    id,
+    name: doc.name,
+    folder: doc.folder,
+    size: file.size,
+    addedAt: Date.now(),
+    backend,
+    files: [{ role: 'media', name: doc.name, size: file.size, type: file.type }],
+  };
+  await idbPut('imports', item);
+  void requestPersist();
+  return item;
+}
+
+/** Replace or add sidecars of a kept media file (e.g. a corrected PDF) without copying the media again. */
+export async function replaceSidecars(item: ImportedItem, parts: { role: Exclude<Role, 'media'>; file: File }[]): Promise<ImportedItem> {
+  const files = [...item.files];
+  for (const p of parts) {
+    const old = files.find((f) => f.role === p.role);
+    if (old && item.backend !== 'idb' && extOf(old.name) !== extOf(p.file.name)) {
+      // stored as "<role>.<ext>": remove the old file if the extension changes
+      const dir = await itemDir(item.id, false).catch(() => null);
+      await dir?.removeEntry(`${p.role}.${extOf(old.name) || 'bin'}`).catch(() => undefined);
+    }
+    await writeOne(item.backend, item.id, p.role, p.file);
+    const meta = { role: p.role, name: p.file.name, size: p.file.size, type: p.file.type };
+    const i = files.findIndex((f) => f.role === p.role);
+    if (i >= 0) files[i] = meta;
+    else files.push(meta);
+  }
+  const updated = { ...item, files };
+  await idbPut('imports', updated);
+  return updated;
+}
+
+/** A kept item is a document (PDF / HTML) rather than audio/video. */
+export const isDocItem = (item: ImportedItem) => !isMediaName(item.name);
+
+export function importedToDoc(item: ImportedItem): NamedFile {
+  return { name: item.name, folder: item.folder, size: item.size, get: () => readOne(item, 'media') };
 }
 
 export async function deleteImported(item: ImportedItem) {

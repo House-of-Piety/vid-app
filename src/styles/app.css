@@ -1211,3 +1211,127 @@ kbd {
     padding-left: calc(10px + var(--safe-l));
   }
 }
+
+/* ---------- packs: one folder per zip / folder / kept pack / online pack, files by type ---------- */
+details.pack {
+  margin-bottom: 12px;
+}
+details.pack > summary {
+  color: var(--fg);
+  padding: 8px 2px;
+  gap: 8px;
+}
+.pack-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pack-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pack-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.pack-progress {
+  margin: 0 0 6px;
+}
+.pack .row-sub {
+  white-space: normal;
+}
+.row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  color: var(--fg-2);
+}
+.row-title .type-chip svg {
+  fill: currentColor;
+}
+.type-video {
+  color: #8ec5ff;
+}
+.type-audio {
+  color: #b6e3a1;
+}
+.type-pdf {
+  color: #ffd27a;
+}
+.type-quiz {
+  color: #e9a8ff;
+}
+.type-practice {
+  color: #ffab91;
+}
+.pack-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  font-size: 14px;
+  color: var(--fg-2);
+}
+.pack-group-title svg {
+  fill: var(--accent);
+}
+
+/* ---------- a document on its own (PDF / practice page) ---------- */
+.doc-view {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+}
+.doc-view .reader {
+  padding-left: var(--safe-l);
+}
+.doc-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.doc-view .reader-bar .doc-title {
+  margin-right: 6px;
+}
+.doc-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(4px + var(--safe-t)) calc(8px + var(--safe-r)) 4px calc(8px + var(--safe-l));
+  border-bottom: 1px solid var(--line);
+}
+.practice-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}

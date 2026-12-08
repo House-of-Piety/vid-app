@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FILE_ACCEPT, baseOf, formatBytes, groupFiles, isQuizName, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
-import { isZipName, namedFromZip, saveFile, zipItem } from '../lib/zipMedia';
+import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
+import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
   deleteImported,
   detectBackend,
+  importDoc,
   importItem,
+  importedToDoc,
   importedToMedia,
+  isDocItem,
   listImported,
   requestPersist,
   storageEstimate,
@@ -20,6 +23,7 @@ import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
 import { OnlinePacks } from './OnlinePacks';
+import { PackView, sidecarList, type PackRow } from './PackView';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
 import { parseQuiz } from '../lib/quiz/parse';
 import type { Quiz } from '../lib/quiz/types';
@@ -27,6 +31,8 @@ import type { Quiz } from '../lib/quiz/types';
 interface Props {
   visible: boolean;
   onOpen: (item: MediaItem) => void;
+  /** Open a PDF or practice page on its own. */
+  onOpenDoc: (doc: NamedFile) => void;
   onHelp: () => void;
   onVRSettings: () => void;
   onStudy: (quiz: Quiz, warnings: string[], item?: MediaItem) => void;
@@ -44,9 +50,33 @@ const BACKEND_LABEL: Record<Backend, string> = {
 const sameFile = (r: Pick<ResumeState, 'name' | 'size'>, m: Pick<MediaItem, 'name' | 'size'>) =>
   normalizeName(r.name) === normalizeName(m.name) && r.size === m.size;
 
-export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled }: Props) {
+const sameBase = (a: string, b: string) => baseOf(a).toLowerCase() === baseOf(b).toLowerCase();
+
+/** A group shown as one folder: a zip, a folder of the opened library, or the opened loose files. */
+interface Pack {
+  key: string;
+  title: string;
+  media: MediaItem[];
+  docs: NamedFile[];
+}
+
+function docRow(d: NamedFile, onOpenDoc: (d: NamedFile) => void, actions?: PackRow['actions']): PackRow {
+  const pdf = isPdfName(d.name);
+  return {
+    key: `doc:${d.folder}/${d.name}`,
+    type: pdf ? 'pdf' : 'practice',
+    title: displayTitle(d.name),
+    detail: `${pdf ? 'PDF · read it on its own or beside the video' : 'Practice page (HTML)'} · ${formatBytes(d.size)}`,
+    onOpen: () => onOpenDoc(d),
+    actions,
+  };
+}
+
+export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled }: Props) {
   const [library, setLibrary] = useState<MediaItem[]>([]);
+  const [libraryDocs, setLibraryDocs] = useState<NamedFile[]>([]);
   const [picked, setPicked] = useState<MediaItem[]>([]);
+  const [pickedDocs, setPickedDocs] = useState<NamedFile[]>([]);
   const [folder, setFolder] = useState<FileSystemDirectoryHandle | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -54,11 +84,11 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
   const [imported, setImported] = useState<ImportedItem[]>([]);
   const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null);
   const [backend, setBackend] = useState<Backend | null>(null);
-  const [importing, setImporting] = useState<{ id: string; p: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<ResumeState | null>(null);
   const [quizzes, setQuizzes] = useState<CachedQuiz[]>([]);
-  const [zipping, setZipping] = useState<{ id: string; p: number } | null>(null);
+  /** A pack being kept or zipped: its key, what, and progress 0–1. */
+  const [packBusy, setPackBusy] = useState<{ key: string; what: 'keep' | 'zip'; p: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const anyInput = useRef<HTMLInputElement>(null);
 
@@ -97,7 +127,9 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
   async function scan(dir: FileSystemDirectoryHandle) {
     setScanning(true);
     try {
-      setLibrary(await scanFolder(dir));
+      const found = await scanFolder(dir);
+      setLibrary(found.items);
+      setLibraryDocs(found.docs);
       setNeedsPermission(false);
     } catch (e) {
       setMessage(`Couldn't read the folder: ${e instanceof Error ? e.message : e}`);
@@ -149,15 +181,16 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
       }
     }
     const items = groupFiles(files);
+    const docs = docsFrom(files);
     void cacheQuizzes(files).then((n) => {
-      if (n && !items.length) setMessage(n === 1 ? 'Quiz added. Open it under Study.' : `${n} quizzes added. Open them under Study.`);
+      if (n && !items.length && !docs.length) setMessage(n === 1 ? 'Quiz added. Open it under Study.' : `${n} quizzes added. Open them under Study.`);
     });
-    if (!items.length) {
+    if (!items.length && !docs.length) {
       if (files.some((f) => isQuizName(f.name))) return;
       setMessage(
         zips.length
-          ? 'No playable media inside the zip.'
-          : 'No playable media in the selection. Pick the audio/video file (and its .vtt files) together, or a study .zip.',
+          ? 'Nothing to open inside the zip (no audio, video, PDF or practice page).'
+          : 'No playable media in the selection. Pick the audio/video file (and its .vtt / .pdf files) together, or a study .zip.',
       );
       return;
     }
@@ -165,75 +198,93 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
       const ids = new Set(items.map((i) => i.id));
       return [...items, ...old.filter((o) => !ids.has(o.id))];
     });
+    setPickedDocs((old) => {
+      const ids = new Set(docs.map((d) => `${d.folder}/${d.name}`));
+      return [...docs, ...old.filter((o) => !ids.has(`${o.folder}/${o.name}`))];
+    });
     // "Pick the file again to resume": open the match straight away.
     const match = pending ? items.find((i) => sameFile(pending, i)) : undefined;
     setPending(null);
     if (match) onOpen(match);
-    else if (items.length === 1) onOpen(items[0]);
+    else if (items.length === 1 && !zips.length && !docs.some((d) => !isPdfName(d.name))) onOpen(items[0]);
+    else if (!items.length && docs.length === 1) onOpenDoc(docs[0]);
   }
 
-  async function saveZip(item: MediaItem) {
-    setZipping({ id: item.id, p: 0 });
+  /** Every media file and document of a pack into app storage (ones already kept are skipped). */
+  async function keepPack(media: MediaItem[], docs: NamedFile[], onProgress: (p: number) => void): Promise<number> {
+    const kept = await listImported();
+    const todoMedia = media.filter((it) => !playabilityProblem(it.name) && !kept.some((k) => !isDocItem(k) && sameFile(k, it)));
+    const todoDocs = docs.filter((d) => !kept.some((k) => isDocItem(k) && sameFile(k, d) && k.folder === d.folder));
+    const total = [...todoMedia, ...todoDocs].reduce((s, i) => s + i.size, 0) || 1;
+    let done = 0;
+    for (const it of todoMedia) {
+      await importItem(it, (p) => onProgress((done + p * it.size) / total));
+      done += it.size;
+    }
+    for (const d of todoDocs) {
+      await importDoc(d, (p) => onProgress((done + p * d.size) / total));
+      done += d.size;
+    }
+    onProgress(1);
+    await refresh();
+    return media.length + docs.length;
+  }
+
+  async function keepLibraryPack(pack: Pack) {
+    setPackBusy({ key: pack.key, what: 'keep', p: 0 });
     try {
-      const file = await zipItem(item, (p) => setZipping({ id: item.id, p }));
+      for (const m of pack.media) {
+        // the quiz travels with the media; cache it so the Study list knows it
+        if (m.getQuizJson) await cacheQuiz(await (await m.getQuizJson()).text()).catch(() => undefined);
+      }
+      await keepPack(pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'keep', p }));
+      setQuizzes(await listCachedQuizzes());
+      setMessage(`“${pack.title}” is now kept in the app (works offline).`);
+    } catch (e) {
+      setMessage(`Couldn't keep “${pack.title}”: ${e instanceof Error ? e.message : e}. There may not be enough free space.`);
+      await refresh();
+    } finally {
+      setPackBusy(null);
+    }
+  }
+
+  /** A downloaded study zip → everything in it kept in app as one pack (already kept files skipped), quizzes cached. */
+  async function keepZip(zip: File, onProgress: (p: number) => void): Promise<number> {
+    const files = await namedFromZip(zip);
+    await cacheQuizzes(files);
+    const items = groupFiles(files);
+    const docs = docsFrom(files);
+    if (!items.length && !docs.length && !files.some((f) => isQuizName(f.name))) throw new Error('nothing to open inside the zip');
+    return keepPack(items, docs, onProgress);
+  }
+
+  async function savePackZip(pack: Pack) {
+    setPackBusy({ key: pack.key, what: 'zip', p: 0 });
+    try {
+      const file = await zipPack(pack.title, pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'zip', p }));
       const r = await saveFile(file);
       if (r === 'downloaded') setMessage(`“${file.name}” downloaded.`);
       else if (r === 'saved') setMessage(`Saved “${file.name}”.`);
     } catch (e) {
       setMessage(`Couldn’t make the zip: ${e instanceof Error ? e.message : e}`);
     } finally {
-      setZipping(null);
+      setPackBusy(null);
     }
-  }
-
-  const zipButton = (item: MediaItem) => (
-    <button
-      className="icon-btn"
-      aria-label={`Save ${item.name} as zip`}
-      title="Save as zip (with its .vtt and quiz files)"
-      disabled={!!zipping}
-      onClick={() => void saveZip(item)}
-    >
-      {zipping?.id === item.id ? <span className="small">{Math.round(zipping.p * 100)}%</span> : <Icon name="download" />}
-    </button>
-  );
-
-  async function keep(item: MediaItem) {
-    setImporting({ id: item.id, p: 0 });
-    try {
-      await importItem(item, (p) => setImporting({ id: item.id, p }));
-      setMessage(`“${displayTitle(item.name)}” is now kept in the app.`);
-    } catch (e) {
-      setMessage(`Couldn't keep the file: ${e instanceof Error ? e.message : e}. There may not be enough free space.`);
-    } finally {
-      setImporting(null);
-      await refresh();
-    }
-  }
-
-  /** A downloaded study zip → every media file in it kept in app (already kept ones skipped), quizzes cached. */
-  async function keepZip(zip: File, onProgress: (p: number) => void): Promise<number> {
-    const files = await namedFromZip(zip);
-    await cacheQuizzes(files);
-    const items = groupFiles(files);
-    if (!items.length && !files.some((f) => isQuizName(f.name))) throw new Error('no playable media inside the zip');
-    const kept = await listImported();
-    const todo = items.filter((it) => !kept.some((k) => sameFile(k, it)));
-    const total = todo.reduce((s, i) => s + i.size, 0) || 1;
-    let done = 0;
-    for (const it of todo) {
-      await importItem(it, (p) => onProgress((done + p * it.size) / total));
-      done += it.size;
-    }
-    onProgress(1);
-    await refresh();
-    return items.length;
   }
 
   async function removeImported(item: ImportedItem) {
-    if (!confirm(`Delete “${displayTitle(item.name)}” from app storage? Your saved position is kept.`)) return;
+    if (!confirm(`Delete “${item.name}” from app storage? Your saved position is kept.`)) return;
     await deleteImported(item);
     await refresh();
+  }
+
+  async function removeKeptPack(title: string, items: ImportedItem[], packQuizzes: CachedQuiz[]) {
+    const size = items.reduce((s, i) => s + i.files.reduce((t, f) => t + f.size, 0), 0);
+    if (!confirm(`Delete the pack “${title}” (${items.length} file${items.length === 1 ? '' : 's'}, ${formatBytes(size)}) from app storage? Saved positions and quiz progress are kept.`)) return;
+    for (const it of items) await deleteImported(it);
+    for (const q of packQuizzes) await deleteCachedQuiz(q.id, false);
+    await refresh();
+    setMessage(`“${title}” deleted from app storage.`);
   }
 
   const allMedia = useMemo(() => [...picked, ...library], [picked, library]);
@@ -288,14 +339,95 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
   const isAvailable = (r: ResumeState) =>
     imported.some((i) => i.id === r.importedId || sameFile(r, i)) || allMedia.some((i) => sameFile(r, i));
 
-  const groups = useMemo(() => {
-    const m = new Map<string, MediaItem[]>();
-    for (const it of allMedia) {
-      const g = it.folder || (picked.includes(it) ? 'Opened files' : folder?.name ?? 'Files');
-      m.set(g, [...(m.get(g) ?? []), it]);
+  /** Library: one pack per zip / folder; loose opened files together. */
+  const libPacks = useMemo(() => {
+    const m = new Map<string, Pack>();
+    const at = (f: string, isPicked: boolean) => {
+      const title = f || (isPicked ? 'Opened files' : folder?.name ?? 'Files');
+      let p = m.get(title);
+      if (!p) m.set(title, (p = { key: `lib:${title}`, title, media: [], docs: [] }));
+      return p;
+    };
+    for (const it of picked) at(it.folder, true).media.push(it);
+    for (const d of pickedDocs) at(d.folder, true).docs.push(d);
+    for (const it of library) at(it.folder, false).media.push(it);
+    for (const d of libraryDocs) at(d.folder, false).docs.push(d);
+    return [...m.values()];
+  }, [picked, pickedDocs, library, libraryDocs, folder]);
+
+  /** Kept in app, grouped the same way (by the folder / zip each file came from). */
+  const keptPacks = useMemo(() => {
+    const m = new Map<string, { title: string; items: ImportedItem[] }>();
+    for (const it of imported) {
+      const title = it.folder || 'Kept files';
+      const p = m.get(title) ?? { title, items: [] };
+      p.items.push(it);
+      m.set(title, p);
     }
-    return [...m.entries()];
-  }, [allMedia, picked, folder]);
+    return [...m.values()].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  }, [imported]);
+
+  /** Quizzes made for one of these media files. */
+  const quizzesFor = (media: { name: string }[]) => quizzes.filter((q) => q.mediaName && media.some((m) => sameBase(m.name, q.mediaName)));
+  const packedQuizIds = new Set([
+    ...libPacks.flatMap((p) => quizzesFor(p.media)),
+    ...keptPacks.flatMap((p) => quizzesFor(p.items.filter((i) => !isDocItem(i)))),
+  ].map((q) => q.id));
+  const looseQuizzes = quizzes.filter((q) => !packedQuizIds.has(q.id));
+
+  const quizRow = (q: CachedQuiz, actions?: PackRow['actions']): PackRow => ({
+    key: `quiz:${q.id}`,
+    type: 'quiz',
+    title: q.title,
+    detail: `${q.itemCount} questions · flashcards and questions, also during the video`,
+    onOpen: () => void openStudy(q),
+    actions,
+  });
+
+  /** One quiz row per quiz in the pack: the cached quiz if known, else read from the pack's .quiz.json when opened. */
+  const quizRowsFor = (media: MediaItem[]): PackRow[] => {
+    const rows: PackRow[] = [];
+    const seen = new Set<string>();
+    for (const q of quizzesFor(media)) {
+      seen.add(baseOf(q.mediaName).toLowerCase());
+      rows.push(quizRow(q));
+    }
+    for (const m of media) {
+      const b = baseOf(m.name).toLowerCase();
+      if (!m.getQuizJson || seen.has(b)) continue;
+      seen.add(b);
+      const getQuiz = m.getQuizJson;
+      rows.push({
+        key: `quizfile:${m.id}`,
+        type: 'quiz',
+        title: displayTitle(m.name),
+        detail: 'Quiz · flashcards and questions, also during the video',
+        onOpen: async () => {
+          try {
+            const res = await cacheQuiz(await (await getQuiz()).text());
+            setQuizzes(await listCachedQuizzes());
+            onStudy(res.quiz, res.warnings, media.find((x) => sameBase(x.name, m.name) && x.kind === 'video') ?? m);
+          } catch (e) {
+            setMessage(`Couldn't open the quiz: ${e instanceof Error ? e.message : e}`);
+          }
+        },
+      });
+    }
+    return rows;
+  };
+
+  const packSub = (n: number, size: number, extra = '') => `${n} file${n === 1 ? '' : 's'} · ${formatBytes(size)}${extra}`;
+  const zipBtn = (pack: Pack) => (
+    <button
+      className="icon-btn"
+      aria-label={`Save ${pack.title} as zip`}
+      title="Save the whole pack as one zip"
+      disabled={!!packBusy}
+      onClick={() => void savePackZip(pack)}
+    >
+      {packBusy?.key === pack.key && packBusy.what === 'zip' ? <span className="small">{Math.round(packBusy.p * 100)}%</span> : <Icon name="download" />}
+    </button>
+  );
 
   return (
     <div className="home">
@@ -409,11 +541,11 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
         </section>
       )}
 
-      {quizzes.length > 0 && (
+      {looseQuizzes.length > 0 && (
         <section>
           <h2>Study</h2>
           <ul className="list">
-            {quizzes.map((q) => {
+            {looseQuizzes.map((q) => {
               const media = mediaForQuiz(q);
               return (
                 <li key={q.id} className="row">
@@ -435,10 +567,10 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
         </section>
       )}
 
-      {(groups.length > 0 || scanning) && (
+      {(libPacks.length > 0 || scanning) && (
         <section>
           <h2>
-            Library {scanning && <span className="muted small">scanning…</span>}
+            Opened {scanning && <span className="muted small">scanning…</span>}
             {folder && !scanning && (
               <>
                 <button className="linkish small" onClick={() => scan(folder)}>
@@ -450,6 +582,7 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
                     await forgetFolder();
                     setFolder(null);
                     setLibrary([]);
+                    setLibraryDocs([]);
                   }}
                 >
                   Forget folder
@@ -457,79 +590,123 @@ export function Home({ visible, onOpen, onHelp, onVRSettings, onStudy, dropped, 
               </>
             )}
           </h2>
-          {groups.map(([name, items]) => (
-            <details key={name} open>
-              <summary>
-                <Icon name="folder" size={16} /> {name} <span className="muted small">({items.length})</span>
-              </summary>
-              <ul className="list">
-                {items.map((it) => {
-                  const problem = playabilityProblem(it.name);
-                  const isImp = imported.some((i) => sameFile(i, it));
-                  return (
-                    <li key={it.id} className={`row ${problem ? 'disabled' : ''}`}>
-                      <button className="row-main" onClick={() => onOpen(it)}>
-                        <span className="row-title">
-                          <Icon name={it.kind === 'video' ? 'video' : 'audio'} size={16} /> {displayTitle(it.name)}
-                        </span>
-                        <span className="row-sub muted small">
-                          {it.ext.toUpperCase()} · {formatBytes(it.size)}
-                          {it.getChaptersVtt ? ' · chapters.vtt' : ''}
-                          {it.getCaptionsVtt ? ' · captions' : ''}
-                          {it.getQuizJson ? ' · quiz' : ''}
-                          {it.getPdf ? ' · text' : ''}
-                          {problem ? ` · ${problem}` : ''}
-                        </span>
+          {libPacks.map((pack) => {
+            const keptAll =
+              pack.media.every((it) => playabilityProblem(it.name) || imported.some((i) => !isDocItem(i) && sameFile(i, it))) &&
+              pack.docs.every((d) => imported.some((i) => isDocItem(i) && sameFile(i, d)));
+            const busy = packBusy?.key === pack.key ? packBusy : null;
+            const size = [...pack.media, ...pack.docs].reduce((s, f) => s + f.size, 0);
+            const rows: PackRow[] = [
+              ...pack.media.map(
+                (it): PackRow => ({
+                  key: it.id,
+                  type: it.kind,
+                  title: displayTitle(it.name),
+                  detail: [`${it.ext.toUpperCase()} · ${formatBytes(it.size)}`, sidecarList(it)].filter(Boolean).join(' · '),
+                  onOpen: () => onOpen(it),
+                  problem: playabilityProblem(it.name),
+                }),
+              ),
+              ...pack.docs.map((d) => docRow(d, onOpenDoc)),
+              ...quizRowsFor(pack.media),
+            ];
+            return (
+              <PackView
+                key={pack.key}
+                title={pack.title}
+                sub={packSub(pack.media.length + pack.docs.length, size, keptAll ? ' · kept in app' : ' · not kept: open it again from the file next time')}
+                rows={rows}
+                progress={busy?.what === 'keep' ? busy.p : null}
+                actions={
+                  <>
+                    {!keptAll && (
+                      <button
+                        className="btn small-btn"
+                        disabled={!!packBusy}
+                        onClick={() => void keepLibraryPack(pack)}
+                        title="Copy everything in this pack into app storage, so it opens with one tap, offline too"
+                      >
+                        {busy?.what === 'keep' ? `${Math.round(busy.p * 100)}%` : 'Keep in app'}
                       </button>
-                      {!isImp && !problem && (
-                        <button
-                          className="btn small-btn"
-                          onClick={() => keep(it)}
-                          disabled={!!importing}
-                          title="Copy into app storage so it reopens with one tap"
-                        >
-                          {importing?.id === it.id ? `${Math.round(importing.p * 100)}%` : 'Keep in app'}
-                        </button>
-                      )}
-                      {!problem && zipButton(it)}
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          ))}
+                    )}
+                    {pack.media.length > 0 && zipBtn(pack)}
+                  </>
+                }
+              />
+            );
+          })}
         </section>
       )}
 
-      <OnlinePacks visible={visible} keepZip={keepZip} onMessage={setMessage} />
+      <OnlinePacks
+        visible={visible}
+        keepZip={keepZip}
+        keepPack={keepPack}
+        kept={imported}
+        onOpen={onOpen}
+        onOpenDoc={onOpenDoc}
+        onStudy={onStudy}
+        onQuizzesChanged={async () => setQuizzes(await listCachedQuizzes())}
+        onMessage={setMessage}
+      />
 
       <section>
         <h2>Kept in app</h2>
         {imported.length === 0 ? (
           <p className="muted small">
-            Nothing kept yet. Use “Keep in app” on a file to copy it (with its .vtt files) into app storage, so it reopens with one
-            tap, even offline and after iOS closes the app.
+            Nothing kept yet. Use “Keep in app” on a pack to copy it (video, audio, text, quiz) into app storage, so it opens with
+            one tap, even offline and after iOS closes the app.
           </p>
         ) : (
-          <ul className="list">
-            {imported.map((it) => (
-              <li key={it.id} className="row">
-                <button className="row-main" onClick={() => onOpen(importedToMedia(it))}>
-                  <span className="row-title">{displayTitle(it.name)}</span>
-                  <span className="row-sub muted small">
-                    {formatBytes(it.size)}
-                    {it.files.some((f) => f.role === 'chapters') ? ' · chapters.vtt' : ''}
-                    {it.files.some((f) => f.role === 'captions') ? ' · captions' : ''}
-                    {it.files.some((f) => f.role === 'quiz') ? ' · quiz' : ''}
-                  </span>
-                </button>
-                {zipButton(importedToMedia(it))}
-                <button className="icon-btn" aria-label={`Delete ${it.name} from app storage`} title="Delete" onClick={() => removeImported(it)}>
-                  <Icon name="trash" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          keptPacks.map((pack) => {
+            const media = pack.items.filter((i) => !isDocItem(i));
+            const docs = pack.items.filter(isDocItem);
+            const packQuizzes = quizzesFor(media);
+            const size = pack.items.reduce((s, i) => s + i.files.reduce((t, f) => t + f.size, 0), 0);
+            const asPack: Pack = { key: `kept:${pack.title}`, title: pack.title, media: media.map(importedToMedia), docs: docs.map(importedToDoc) };
+            const trash = (it: ImportedItem) => (
+              <button className="icon-btn" aria-label={`Delete ${it.name} from app storage`} title="Delete this file" onClick={() => void removeImported(it)}>
+                <Icon name="trash" />
+              </button>
+            );
+            const rows: PackRow[] = [
+              ...media.map((it): PackRow => {
+                const m = importedToMedia(it);
+                return {
+                  key: it.id,
+                  type: m.kind,
+                  title: displayTitle(it.name),
+                  detail: [`${m.ext.toUpperCase()} · ${formatBytes(it.size)}`, sidecarList(m)].filter(Boolean).join(' · '),
+                  onOpen: () => onOpen(m),
+                  actions: trash(it),
+                };
+              }),
+              ...docs.map((it) => docRow(importedToDoc(it), onOpenDoc, trash(it))),
+              ...quizRowsFor(asPack.media),
+            ];
+            return (
+              <PackView
+                key={pack.title}
+                title={pack.title}
+                sub={packSub(pack.items.length, size)}
+                rows={rows}
+                open={keptPacks.length <= 3}
+                actions={
+                  <>
+                    {media.length > 0 && zipBtn(asPack)}
+                    <button
+                      className="icon-btn"
+                      aria-label={`Delete the pack ${pack.title}`}
+                      title="Delete the whole pack from app storage"
+                      onClick={() => void removeKeptPack(pack.title, pack.items, packQuizzes)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </>
+                }
+              />
+            );
+          })
         )}
         <p className="muted small">
           {estimate ? `Storage used ${formatBytes(estimate.usage)} · free about ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ''}

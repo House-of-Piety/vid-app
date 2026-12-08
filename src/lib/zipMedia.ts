@@ -4,7 +4,7 @@ import { readZip, writeZip, zipEntryFile, type ZipInput } from './zip';
 
 export const isZipName = (name: string) => extOf(name) === 'zip';
 
-const wanted = (name: string) => isMediaName(name) || /\.(vtt|quiz\.json|pdf)$/i.test(name);
+const wanted = (name: string) => isMediaName(name) || /\.(vtt|quiz\.json|pdf|html?)$/i.test(name);
 
 /**
  * The media and sidecar files inside a zip, as NamedFiles. Nothing is unpacked
@@ -20,7 +20,7 @@ export async function namedFromZip(zip: Blob & { name: string }, folder = ''): P
       const parts = e.name.split('/');
       const name = parts.pop()!;
       const lower = name.toLowerCase();
-      const type = isMediaName(name) ? mimeOf(name) : lower.endsWith('.vtt') ? 'text/vtt' : lower.endsWith('.pdf') ? 'application/pdf' : 'application/json';
+      const type = isMediaName(name) ? mimeOf(name) : lower.endsWith('.vtt') ? 'text/vtt' : lower.endsWith('.pdf') ? 'application/pdf' : /\.html?$/.test(lower) ? 'text/html' : 'application/json';
       return {
         name,
         folder: [zipFolder, ...parts].filter(Boolean).join('/'),
@@ -38,10 +38,27 @@ async function itemFiles(item: MediaItem): Promise<ZipInput[]> {
     [item.getChaptersVtt, '.chapters.vtt'],
     [item.getCaptionsVtt, '.captions.vtt'],
     [item.getQuizJson, '.quiz.json'],
-    [item.getPdf, '.pdf'],
   ];
   for (const [get, suffix] of side) if (get) out.push({ name: base + suffix, data: await get() });
+  if (item.getPdf) {
+    const pdf = await item.getPdf();
+    out.push({ name: pdf.name || `${base}.pdf`, data: pdf }); // keeps "… - Guion.pdf" as it was named
+  }
   return out;
+}
+
+/** A whole pack (every media file with its sidecars, plus its documents) → "<pack>.zip", flat, stored. */
+export async function zipPack(name: string, media: MediaItem[], docs: NamedFile[], onProgress?: (p: number) => void): Promise<File> {
+  const files: ZipInput[] = [];
+  const seen = new Set<string>();
+  const add = (f: ZipInput) => {
+    const k = f.name.normalize('NFC').toLowerCase();
+    if (!seen.has(k)) (seen.add(k), files.push(f));
+  };
+  for (const m of media) for (const f of await itemFiles(m)) add(f);
+  for (const d of docs) add({ name: d.name, data: await d.get() });
+  const blob = await writeZip(files, onProgress);
+  return new File([blob], `${name.split('/').pop() || 'pack'}.zip`, { type: 'application/zip' });
 }
 
 /** "book.mp4" + sidecars → "book.zip" (stored, no compression). */

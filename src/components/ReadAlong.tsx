@@ -34,6 +34,8 @@ interface Props {
   chapterTitles: string[];
   chapterIdx: number;
   onClose: () => void;
+  /** Shown on its own (not beside the player): a title and a Back button instead of Close. */
+  title?: string;
 }
 
 /** A place in the document: page index (-1 = unknown) and how far down that page (0–1). */
@@ -116,7 +118,7 @@ async function chapterSpots(doc: PDFDocumentProxy, titles: string[]): Promise<Sp
   return out;
 }
 
-export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose }: Props) {
+export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, title }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
@@ -288,10 +290,18 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose }
       onPointerUp={(e) => e.stopPropagation()}
     >
       <header className="reader-bar">
+        {title && (
+          <>
+            <button className="icon-btn" onClick={onClose} aria-label="Back">
+              <Icon name="back" />
+            </button>
+            <span className="doc-title">{title}</span>
+          </>
+        )}
         <span className="reader-page muted small" aria-live="off">
           {sizes.length ? `p. ${page + 1}/${sizes.length}` : error ? '' : 'Loading…'}
         </span>
-        <div className="spacer" />
+        {!title && <div className="spacer" />}
         {curCh && curCh.page >= 0 && (
           <button className="btn reader-now" onClick={() => scrollToPage(curCh.page, curCh.frac, true)} title="Jump to the chapter that is playing">
             Current chapter
@@ -309,9 +319,11 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose }
         >
           +
         </button>
-        <button className="icon-btn" onClick={onClose} aria-label="Close read along" title="Close">
-          <Icon name="close" />
-        </button>
+        {!title && (
+          <button className="icon-btn" onClick={onClose} aria-label="Close read along" title="Close">
+            <Icon name="close" />
+          </button>
+        )}
       </header>
       <div className="reader-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={0} style={{ overflowX: zoom > 1 ? 'auto' : 'hidden' }}>
         {error ? (

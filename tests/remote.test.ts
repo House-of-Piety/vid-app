@@ -36,6 +36,30 @@ describe('packsFromTree', () => {
     expect(packs[0].parts).toHaveLength(1);
   });
 
+  it('folder packs: loose files per folder, split files joined, top-level files ignored', () => {
+    const packs = packsFromTree([
+      blob('README.md'),
+      blob('Historia/Tema 4/Tema 4.mp4.001', 90),
+      blob('Historia/Tema 4/Tema 4.mp4.002', 5),
+      blob('Historia/Tema 4/Tema 4.m4b', 14),
+      blob('Historia/Tema 4/Tema 4 - Guion.pdf', 1),
+      blob('Historia/Tema 4/Tema 4.chapters.vtt', 1),
+      blob('Historia/Tema 4/Tema 4.quiz.json', 1),
+      blob('Historia/Tema 4/notes.txt', 1),
+      blob('Historia/Only subs/x.vtt', 1), // no media or document: not a pack
+      blob('Historia/Old.zip', 50),
+    ]);
+    expect(packs.map((p) => `${p.kind}:${p.path}`)).toEqual(['zip:Historia/Old.zip', 'folder:Historia/Tema 4']);
+    const f = packs[1];
+    expect(f.name).toBe('Tema 4');
+    expect(f.folder).toBe('Historia');
+    expect(f.files.map((x) => x.name)).toEqual(['Tema 4 - Guion.pdf', 'Tema 4.chapters.vtt', 'Tema 4.m4b', 'Tema 4.mp4', 'Tema 4.quiz.json']);
+    const mp4 = f.files.find((x) => x.name === 'Tema 4.mp4')!;
+    expect(mp4.size).toBe(95);
+    expect(mp4.parts.map((p) => p.path)).toEqual(['Historia/Tema 4/Tema 4.mp4.001', 'Historia/Tema 4/Tema 4.mp4.002']);
+    expect(f.size).toBe(112);
+  });
+
   it('validRepo', () => {
     expect(validRepo('House-of-Piety/Remote')).toBe(true);
     expect(validRepo(' a.b/c_d ')).toBe(true);

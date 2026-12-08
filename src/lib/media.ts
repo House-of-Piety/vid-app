@@ -36,6 +36,8 @@ export const FILE_ACCEPT = [
   'application/json',
   '.pdf',
   'application/pdf',
+  '.html',
+  'text/html',
   '.zip',
   'application/zip',
   'application/x-zip-compressed',
@@ -124,11 +126,9 @@ export function groupFiles(files: NamedFile[]): MediaItem[] {
   const chapters = new Map<string, NamedFile>();
   const captions = new Map<string, NamedFile>();
   const quizzes = new Map<string, NamedFile>();
-  const pdfs = new Map<string, NamedFile>();
   for (const f of files) {
     const lower = f.name.toLowerCase();
     if (lower.endsWith('.quiz.json')) quizzes.set(key(f.folder, baseOf(f.name)), f);
-    else if (isPdfName(f.name)) pdfs.set(key(f.folder, baseOf(f.name)), f);
     else if (lower.endsWith('.chapters.vtt')) chapters.set(key(f.folder, baseOf(f.name)), f);
     else if (lower.endsWith('.captions.vtt') || lower.endsWith('.subtitles.vtt')) captions.set(key(f.folder, baseOf(f.name)), f);
   }
@@ -140,6 +140,7 @@ export function groupFiles(files: NamedFile[]): MediaItem[] {
       if (!captions.has(k)) captions.set(k, f);
     }
   }
+  const pdfs = matchPdfs(files);
   const items: MediaItem[] = [];
   for (const f of files) {
     if (!isMediaName(f.name)) continue;
@@ -147,7 +148,7 @@ export function groupFiles(files: NamedFile[]): MediaItem[] {
     const ch = chapters.get(k);
     const cap = captions.get(k);
     const quiz = quizzes.get(k);
-    const pdf = pdfs.get(k);
+    const pdf = pdfs.get(f);
     items.push({
       id: `${f.folder}/${f.name}`,
       name: f.name,
@@ -191,3 +192,40 @@ export function formatBytes(n: number): string {
 
 export const isQuizName = (name: string) => name.toLowerCase().endsWith('.quiz.json');
 export const isPdfName = (name: string) => extOf(name) === 'pdf';
+export const isHtmlName = (name: string) => /\.html?$/i.test(name);
+/** Files shown on their own in a pack (besides the media): the read-along PDF and practice pages. */
+export const isDocName = (name: string) => isPdfName(name) || isHtmlName(name);
+export const docsFrom = (files: NamedFile[]) => files.filter((f) => isDocName(f.name));
+
+/**
+ * The read-along PDF of each media file: same folder, and the PDF's name is the media's base name,
+ * or starts with it followed by a separator ("Tema 4.pdf", "Tema 4 - Guion.pdf", "Tema 4.text.pdf").
+ * The longest matching media name wins, so "Tema 4 - Parte 2 - Guion.pdf" goes to "Tema 4 - Parte 2",
+ * not "Tema 4"; an exact name wins over a longer one. Audio and video of the same name share it.
+ */
+export function matchPdfs(files: NamedFile[]): Map<NamedFile, NamedFile> {
+  const out = new Map<NamedFile, NamedFile>();
+  const media = files.filter((f) => isMediaName(f.name));
+  const best = new Map<string, { pdf: NamedFile; exact: boolean }>(); // folder + media base → pdf
+  for (const pdf of files.filter((f) => isPdfName(f.name))) {
+    const b = baseOf(pdf.name).toLowerCase();
+    let pick: string | null = null;
+    for (const m of media) {
+      if (m.folder !== pdf.folder) continue;
+      const mb = baseOf(m.name).toLowerCase();
+      if (b === mb || (b.startsWith(mb) && /^[\s._\-(]/.test(b.slice(mb.length)))) {
+        if (pick === null || mb.length > pick.length) pick = mb;
+      }
+    }
+    if (pick === null) continue;
+    const k = `${pdf.folder}\u0000${pick}`;
+    const exact = b === pick;
+    const had = best.get(k);
+    if (!had || (exact && !had.exact)) best.set(k, { pdf, exact });
+  }
+  for (const m of media) {
+    const hit = best.get(`${m.folder}\u0000${baseOf(m.name).toLowerCase()}`);
+    if (hit) out.set(m, hit.pdf);
+  }
+  return out;
+}

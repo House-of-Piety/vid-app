@@ -7,9 +7,18 @@
  * app. Files in a repo are capped at 100 MB, so big zips are split into
  * `<name>.zip.001`, `.002` … (by the repo's push-packs.py) and joined here.
  *
+ * Two kinds of pack:
+ *  - a **folder** of loose files (what push-packs.py makes from a zip since 2026-12-08): listed from
+ *    the tree without downloading anything, and each file can be opened on its own. Files over
+ *    90 MiB are split into `<name>.001`, `.002` … like the zips.
+ *  - a **.zip** (older packs): only usable after downloading the whole zip.
+ * GitHub can't send part of a file to a browser (the API ignores Range; raw.githubusercontent.com
+ * refuses the token's CORS preflight; checked 2026-12-08), so "open online" downloads that one file.
+ *
  * The app never uploads anything: it only reads the repo.
  */
 import { idbDelete, kvGet, kvSet } from './idb';
+import { isDocName, isMediaName, mimeOf, type NamedFile } from './media';
 
 export interface RemoteConfig {
   /** "owner/name" */
@@ -30,53 +39,96 @@ export interface RemotePart {
   size: number;
 }
 
-export interface RemotePack {
-  /** Path of the zip in the repo (without .001 for split packs). */
+/** One file of a folder pack (split files: one entry, several parts). */
+export interface RemoteFile {
+  /** Path in the repo, without .001 for split files. */
   path: string;
-  /** File name, e.g. "Tema 1.zip". */
   name: string;
-  /** Folder inside the repo ('' at the top). */
-  folder: string;
   size: number;
   parts: RemotePart[];
+  version: string;
+}
+
+export interface RemotePack {
+  kind: 'zip' | 'folder';
+  /** Path of the zip (without .001 for split packs) or of the pack's folder. */
+  path: string;
+  /** "Tema 1.zip", or the folder's name. */
+  name: string;
+  /** Folder the pack sits in ('' at the top). */
+  folder: string;
+  size: number;
+  /** Zip packs: the zip's parts. Folder packs: []. */
+  parts: RemotePart[];
+  /** Folder packs: the files in it. */
+  files: RemoteFile[];
   /** Changes whenever the content changes (joined blob SHAs). */
   version: string;
 }
 
-const PART_RE = /^(.*\.zip)\.(\d{3})$/i;
+const PART_RE = /^(.*)\.(\d{3})$/;
+/** Files that belong in a folder pack: media, sidecars and documents. */
+const packFile = (name: string) => isMediaName(name) || isDocName(name) || /\.(vtt|quiz\.json)$/i.test(name);
 
-/** Zips and complete split zips (.001 … .00n with no gaps) in a repo tree, sorted by path. */
-export function packsFromTree(tree: TreeEntry[]): RemotePack[] {
-  const whole = new Map<string, RemotePart>();
+/** Join `<x>.001 … .00n` (complete, no gaps) and whole files; a whole file wins over leftover parts. */
+function joinParts(blobs: TreeEntry[], keep: (path: string) => boolean): Map<string, RemotePart[]> {
+  const whole = new Map<string, RemotePart[]>();
   const split = new Map<string, Map<number, RemotePart>>();
-  for (const e of tree) {
-    if (e.type !== 'blob') continue;
+  for (const e of blobs) {
     const part = { path: e.path, sha: e.sha, size: e.size ?? 0 };
     const m = PART_RE.exec(e.path);
-    if (m) {
+    if (m && keep(m[1])) {
       const parts = split.get(m[1]) ?? new Map<number, RemotePart>();
       parts.set(Number(m[2]), part);
       split.set(m[1], parts);
-    } else if (/\.zip$/i.test(e.path)) whole.set(e.path, part);
+    } else if (keep(e.path)) whole.set(e.path, [part]);
   }
-  const packs: RemotePack[] = [];
-  const add = (path: string, parts: RemotePart[]) => {
-    const slash = path.lastIndexOf('/');
-    packs.push({
-      path,
-      name: path.slice(slash + 1),
-      folder: slash < 0 ? '' : path.slice(0, slash),
-      size: parts.reduce((s, p) => s + p.size, 0),
-      parts,
-      version: parts.map((p) => p.sha).join(','),
-    });
-  };
-  for (const [path, p] of whole) add(path, [p]);
   for (const [path, parts] of split) {
     if (whole.has(path)) continue;
     const nums = [...parts.keys()].sort((a, b) => a - b);
     if (nums[0] !== 1 || nums[nums.length - 1] !== nums.length) continue; // incomplete upload
-    add(path, nums.map((n) => parts.get(n)!));
+    whole.set(path, nums.map((n) => parts.get(n)!));
+  }
+  return whole;
+}
+
+const split = (path: string) => {
+  const slash = path.lastIndexOf('/');
+  return { name: path.slice(slash + 1), folder: slash < 0 ? '' : path.slice(0, slash) };
+};
+const sizeOf = (parts: RemotePart[]) => parts.reduce((s, p) => s + p.size, 0);
+const versionOf = (parts: RemotePart[]) => parts.map((p) => p.sha).join(',');
+
+/**
+ * Packs in a repo tree, sorted by path: every .zip (split zips joined), and every folder below the
+ * top level that holds media or documents directly (a folder pack; its split files joined).
+ */
+export function packsFromTree(tree: TreeEntry[]): RemotePack[] {
+  const blobs = tree.filter((e) => e.type === 'blob');
+  const packs: RemotePack[] = [];
+  for (const [path, parts] of joinParts(blobs, (p) => /\.zip$/i.test(p))) {
+    packs.push({ kind: 'zip', path, ...split(path), size: sizeOf(parts), parts, files: [], version: versionOf(parts) });
+  }
+  const byDir = new Map<string, RemoteFile[]>();
+  for (const [path, parts] of joinParts(blobs, (p) => packFile(split(p).name))) {
+    const { name, folder } = split(path);
+    if (!folder) continue; // loose files at the top (README etc.) are not a pack
+    const files = byDir.get(folder) ?? [];
+    files.push({ path, name, size: sizeOf(parts), parts, version: versionOf(parts) });
+    byDir.set(folder, files);
+  }
+  for (const [dir, files] of byDir) {
+    if (!files.some((f) => isMediaName(f.name) || isDocName(f.name))) continue;
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    packs.push({
+      kind: 'folder',
+      path: dir,
+      ...split(dir),
+      size: files.reduce((s, f) => s + f.size, 0),
+      parts: [],
+      files,
+      version: files.map((f) => f.version).join(';'),
+    });
   }
   return packs.sort((a, b) => a.path.localeCompare(b.path));
 }
@@ -125,15 +177,17 @@ interface Sink {
 }
 
 const TMP_DIR = 'remote-download';
+/** Files opened online (not kept): removed when the app starts next time. */
+const CACHE_DIR = 'remote-cache';
 
 /** Write straight to a private OPFS file where the browser can (no big Blob in memory); else collect in memory. */
-async function makeSink(): Promise<Sink> {
+async function makeSink(dirName = TMP_DIR, type = 'application/zip'): Promise<Sink> {
   const proto = (globalThis as unknown as { FileSystemFileHandle?: { prototype: object } }).FileSystemFileHandle?.prototype;
   if (proto && 'createWritable' in proto) {
     try {
       const root = await navigator.storage.getDirectory();
-      const dir = await root.getDirectoryHandle(TMP_DIR, { create: true });
-      const name = `${Date.now()}.zip`;
+      const dir = await root.getDirectoryHandle(dirName, { create: true });
+      const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.bin`;
       const fh = await dir.getFileHandle(name, { create: true });
       const w = await (fh as unknown as { createWritable(): Promise<FileSystemWritableFileStream> }).createWritable();
       return {
@@ -154,28 +208,42 @@ async function makeSink(): Promise<Sink> {
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   return {
     write: async (c) => void chunks.push(c),
-    finish: async () => new Blob(chunks, { type: 'application/zip' }),
+    finish: async () => new Blob(chunks, { type }),
     abort: async () => void (chunks.length = 0),
   };
 }
 
-/** Remove downloads left in the temporary OPFS folder. */
-export async function clearRemoteTemp() {
-  try {
-    const root = await navigator.storage.getDirectory();
-    await root.removeEntry(TMP_DIR, { recursive: true });
-  } catch {
-    /* nothing there */
+/** Remove downloads left in the temporary OPFS folder (and, with `cache`, files opened online). */
+export async function clearRemoteTemp(cache = false) {
+  for (const d of cache ? [TMP_DIR, CACHE_DIR] : [TMP_DIR]) {
+    try {
+      const root = await navigator.storage.getDirectory();
+      await root.removeEntry(d, { recursive: true });
+    } catch {
+      /* nothing there */
+    }
   }
 }
 
 /** Download a pack (joining split parts) as a File. `onProgress` gets 0–1. */
 export async function downloadPack(cfg: RemoteConfig, pack: RemotePack, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<File> {
-  const sink = await makeSink();
-  const total = pack.size || 1;
+  return downloadParts(cfg, pack.parts, pack.name, 'application/zip', TMP_DIR, onProgress, signal);
+}
+
+async function downloadParts(
+  cfg: RemoteConfig,
+  parts: RemotePart[],
+  name: string,
+  type: string,
+  dir: string,
+  onProgress?: (p: number) => void,
+  signal?: AbortSignal,
+): Promise<File> {
+  const sink = await makeSink(dir, type);
+  const total = sizeOf(parts) || 1;
   let done = 0;
   try {
-    for (const part of pack.parts) {
+    for (const part of parts) {
       const r = await api(cfg, `/repos/${cfg.repo}/git/blobs/${part.sha}`, 'application/vnd.github.raw', signal);
       if (!r.body) throw new RemoteError('Empty answer from GitHub.');
       const reader = r.body.getReader();
@@ -191,11 +259,40 @@ export async function downloadPack(cfg: RemoteConfig, pack: RemotePack, onProgre
       if (part.size && got !== part.size) throw new RemoteError(`“${part.path}” arrived incomplete (${got} of ${part.size} bytes).`);
     }
     const blob = await sink.finish();
-    return new File([blob], pack.name, { type: 'application/zip' });
+    return new File([blob], name, { type });
   } catch (e) {
     await sink.abort();
     throw e;
   }
+}
+
+const typeOf = (name: string) =>
+  mimeOf(name) ||
+  (/\.pdf$/i.test(name) ? 'application/pdf' : /\.html?$/i.test(name) ? 'text/html' : /\.vtt$/i.test(name) ? 'text/vtt' : 'application/json');
+
+/** Files opened online this session, by version: opening one again doesn't download it again. */
+const opened = new Map<string, Promise<File>>();
+const progressOf = new Map<string, Set<(p: number) => void>>();
+
+/** Download one file of a folder pack (cached for this session, in a temporary OPFS file when possible). */
+export function fetchRemoteFile(cfg: RemoteConfig, file: RemoteFile, onProgress?: (p: number) => void): Promise<File> {
+  const key = file.version;
+  if (onProgress) progressOf.set(key, (progressOf.get(key) ?? new Set()).add(onProgress));
+  let p = opened.get(key);
+  if (!p) {
+    p = downloadParts(cfg, file.parts, file.name, typeOf(file.name), CACHE_DIR, (x) => progressOf.get(key)?.forEach((f) => f(x)));
+    p.catch(() => opened.delete(key)).finally(() => progressOf.delete(key));
+    opened.set(key, p);
+  }
+  return p;
+}
+
+/** Already downloaded this session (opens instantly). */
+export const isFetched = (file: RemoteFile) => opened.has(file.version);
+
+/** A folder pack's files as NamedFiles (folder = the pack's name); nothing is downloaded until `get()`. */
+export function remoteNamedFiles(cfg: RemoteConfig, pack: RemotePack): NamedFile[] {
+  return pack.files.map((f) => ({ name: f.name, folder: pack.name, size: f.size, get: () => fetchRemoteFile(cfg, f) }));
 }
 
 // ---------------------------------------------------------------- settings on this device
@@ -212,4 +309,13 @@ export async function markDownloaded(pack: RemotePack) {
   const all = await loadDownloaded();
   all[pack.path] = pack.version;
   await kvSet(KEY_DONE, all);
+}
+
+const KEY_FILES = 'remoteKeptFiles';
+/** Folder packs: "<repo>|<file path>" → version of the copy kept in app (to offer updates of single files). */
+export const loadKeptVersions = async () => (await kvGet<Record<string, string>>(KEY_FILES)) ?? {};
+export async function markKeptVersions(cfg: RemoteConfig, files: RemoteFile[]) {
+  const all = await loadKeptVersions();
+  for (const f of files) all[`${cfg.repo}|${f.path}`] = f.version;
+  await kvSet(KEY_FILES, all);
 }

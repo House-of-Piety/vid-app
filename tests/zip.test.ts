@@ -100,3 +100,23 @@ describe('read-along PDF sidecar', () => {
     expect(await pdf.text()).toBe('%PDF-1.4 test');
   });
 });
+
+describe('read-along PDF names', () => {
+  const nf = (name: string, folder = 'P') => ({ name, folder, size: 1, get: async () => new File(['x'], name) });
+  it('"<name> - Guion.pdf" attaches to both the MP4 and the M4B of <name>', () => {
+    const items = groupFiles([nf('Tema 4.mp4'), nf('Tema 4.m4b'), nf('Tema 4 - Guion.pdf')]);
+    expect(items.map((i) => !!i.getPdf)).toEqual([true, true]);
+  });
+  it('the longest matching media name wins; an exact name wins over a suffixed one', () => {
+    const files = [nf('Tema 4.mp4'), nf('Tema 4 - Parte 2.mp4'), nf('Tema 4 - Parte 2 - Guion.pdf'), nf('Tema 4.pdf'), nf('Tema 4 - Notas.pdf')];
+    const items = groupFiles(files);
+    const pdfName = async (n: string) => (await items.find((i) => i.name === n)!.getPdf!()).name;
+    return Promise.all([
+      expect(pdfName('Tema 4.mp4')).resolves.toBe('Tema 4.pdf'),
+      expect(pdfName('Tema 4 - Parte 2.mp4')).resolves.toBe('Tema 4 - Parte 2 - Guion.pdf'),
+    ]);
+  });
+  it('a PDF that only shares the start of a word does not attach ("Tema 40")', () => {
+    expect(groupFiles([nf('Tema 4.mp4'), nf('Tema 40.pdf')])[0].getPdf).toBeUndefined();
+  });
+});

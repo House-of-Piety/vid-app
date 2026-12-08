@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { MediaItem } from './lib/media';
+import type { MediaItem, NamedFile } from './lib/media';
+import { DocViewer } from './components/DocViewer';
 import { Home } from './components/Home';
 import { Player } from './components/Player';
 import { Help } from './components/Help';
@@ -12,6 +13,7 @@ type Screen =
   | { name: 'home' }
   | { name: 'player'; item: MediaItem; startAt?: number }
   | { name: 'help' }
+  | { name: 'doc'; doc: NamedFile }
   | { name: 'vr-settings' }
   | { name: 'study'; quiz: Quiz; warnings: string[]; item?: MediaItem };
 
@@ -79,6 +81,7 @@ export function App() {
         <Home
           visible={screen.name === 'home'}
           onOpen={(item) => go({ name: 'player', item })}
+          onOpenDoc={(doc) => go({ name: 'doc', doc })}
           onHelp={() => go({ name: 'help' })}
           onVRSettings={() => go({ name: 'vr-settings' })}
           onStudy={(quiz, warnings, item) => go({ name: 'study', quiz, warnings, item })}
@@ -105,6 +108,7 @@ export function App() {
         />
       )}
       {screen.name === 'help' && <Help onClose={back} />}
+      {screen.name === 'doc' && <DocViewer key={`${screen.doc.folder}/${screen.doc.name}`} doc={screen.doc} onClose={back} />}
       {screen.name === 'vr-settings' && <VRSettingsScreen onClose={back} />}
       {dragging && <div className="drop-overlay">Drop audio/video files (and their .vtt files)</div>}
       <UpdatePrompt />
