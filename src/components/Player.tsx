@@ -1,3 +1,4 @@
+import { addPackTime, flushPackTime } from '../lib/packTime';
 import { noteDuration } from '../lib/durations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem } from '../lib/media';
@@ -261,6 +262,21 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     const id = window.setInterval(save, SAVE_EVERY_MS);
     return () => window.clearInterval(id);
   }, [playing, save]);
+
+  // time spent per pack (Home's sort): wall-clock seconds while the media plays, background audio included
+  useEffect(() => {
+    let last = Date.now();
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const el = mediaRef.current;
+      if (el && !el.paused) void addPackTime(item.folder, Math.min(2, (now - last) / 1000));
+      last = now;
+    }, 1000);
+    return () => {
+      window.clearInterval(id);
+      flushPackTime();
+    };
+  }, [item]);
 
   useEffect(() => {
     const onHide = () => document.visibilityState === 'hidden' && save();

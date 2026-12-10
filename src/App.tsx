@@ -7,6 +7,8 @@ import { Help } from './components/Help';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { VRSettingsScreen } from './components/VRSettingsScreen';
 import { Study } from './components/Study';
+import { Shorts } from './components/Shorts';
+import { TabBar, type Tab } from './components/TabBar';
 import type { Quiz } from './lib/quiz/types';
 
 type Screen =
@@ -21,6 +23,17 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
   const [dropped, setDropped] = useState<File[] | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [tab, setTabState] = useState<Tab>(() => {
+    const t = localStorage.getItem('tab') as Tab | null;
+    return t === 'search' || t === 'device' ? t : 'home'; // Shorts never opens by itself
+  });
+  const [shortsOn, setShortsOn] = useState(false);
+  const setTab = useCallback((t: Tab) => {
+    if (t === 'shorts') setShortsOn(true);
+    else localStorage.setItem('tab', t);
+    setTabState(t);
+    window.scrollTo({ top: 0 });
+  }, []);
 
   // Browser back button returns to the library.
   const go = useCallback((s: Screen) => {
@@ -60,6 +73,7 @@ export function App() {
       if (files.length) {
         setDropped(files);
         setScreen({ name: 'home' });
+        setTab('device');
       }
     };
     window.addEventListener('dragenter', enter);
@@ -77,9 +91,10 @@ export function App() {
   return (
     <>
       {/* Home stays mounted so opened files and the scanned library survive visits to other screens. */}
-      <div hidden={screen.name !== 'home'}>
+      <div hidden={screen.name !== 'home' || tab === 'shorts'} className="with-tabbar">
         <Home
-          visible={screen.name === 'home'}
+          tab={tab === 'shorts' ? 'home' : tab}
+          visible={screen.name === 'home' && tab !== 'shorts'}
           onOpen={(item) => go({ name: 'player', item })}
           onOpenDoc={(doc) => go({ name: 'doc', doc })}
           onHelp={() => go({ name: 'help' })}
@@ -89,6 +104,14 @@ export function App() {
           onDroppedHandled={() => setDropped(null)}
         />
       </div>
+      {shortsOn && (
+        <Shorts
+          visible={screen.name === 'home' && tab === 'shorts'}
+          onOpen={(item, startAt) => go({ name: 'player', item, startAt })}
+          onHome={() => setTab('home')}
+        />
+      )}
+      {screen.name === 'home' && <TabBar tab={tab} onTab={setTab} />}
       {screen.name === 'player' && (
         <Player
           key={`${screen.item.id}|${screen.startAt ?? ''}`}

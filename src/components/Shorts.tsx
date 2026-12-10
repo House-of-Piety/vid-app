@@ -1,0 +1,434 @@
+/**
+ * Shorts: a vertical feed of 30–60 s clips cut from the kept packs (at sentence ends, by chapter), with a quiz card
+ * after every few clips and an end card after each round (no endless scrolling: "Another round" is a choice).
+ * One <video> element plays every card (so iOS lets it play after the first tap); it sits over the active card.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { listImported, importedToMedia, isDocItem } from '../lib/importStore';
+import { baseOf, type MediaItem } from '../lib/media';
+import { parseVtt, cueText, vttToChapters, type Cue } from '../lib/chapters';
+import { parseQuiz } from '../lib/quiz/parse';
+import { loadProgress, recordAnswer } from '../lib/quiz/store';
+import type { Grade, ItemProgress, QuizItem } from '../lib/quiz/types';
+import { kvGet, kvSet } from '../lib/idb';
+import { addPackTime, flushPackTime, loadPackTimes, packOfFolder } from '../lib/packTime';
+import { buildRound, makeClips, type Card, type Clip, type PackSource } from '../lib/shorts';
+import { displayTitle } from '../lib/cover';
+import { formatTime } from '../lib/chapterNav';
+import { Icon } from './Icons';
+import { QuizCard } from './QuizCard';
+
+interface Props {
+  visible: boolean;
+  onOpen: (item: MediaItem, startAt: number) => void;
+  onHome: () => void;
+}
+
+interface Source extends PackSource {
+  media: MediaItem;
+  cues: Cue[];
+}
+
+type FeedCard = Card & { round: number; idx: number };
+
+const SEEN_KV = 'shortsSeen';
+
+export function Shorts({ visible, onOpen, onHome }: Props) {
+  const [sources, setSources] = useState<Source[] | null>(null);
+  const [cards, setCards] = useState<FeedCard[]>([]);
+  const [active, setActive] = useState(0);
+  const [scrolling, setScrolling] = useState(false);
+  const [time, setTime] = useState(0);
+  const [paused, setPaused] = useState(true);
+  const [ended, setEnded] = useState(false);
+  const [needTap, setNeedTap] = useState(false);
+  const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const [progress, setProgress] = useState<Map<string, ItemProgress>>(new Map());
+  /** Per round: clips watched, quiz answers right / asked. */
+  const [stats, setStats] = useState<Record<number, { clips: Set<string>; right: number; asked: number }>>({});
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const seenRef = useRef<Record<string, number>>({});
+  const urls = useRef(new Map<string, string>());
+  const loadedKey = useRef<string>('');
+  const scrollTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Card to scroll to once it has been rendered (after "Another round"). */
+  const scrollTo = useRef<number | null>(null);
+
+  // ------------------------------------------------------------------ load the kept packs
+  const load = useCallback(async () => {
+    const kept = (await listImported()).filter((i) => !isDocItem(i)).map(importedToMedia);
+    // one file per base name and pack: the video if there is one (the audio is the same narration)
+    const chosen = new Map<string, MediaItem>();
+    for (const m of kept) {
+      const k = `${packOfFolder(m.folder)}|${baseOf(m.name).toLowerCase()}`;
+      const prev = chosen.get(k);
+      if (!prev || (prev.kind !== 'video' && m.kind === 'video')) chosen.set(k, m);
+    }
+    const times = await loadPackTimes();
+    const out: Source[] = [];
+    const prog = new Map<string, ItemProgress>();
+    for (const m of chosen.values()) {
+      if (!m.getCaptionsVtt) continue;
+      try {
+        const cues = parseVtt(await (await m.getCaptionsVtt()).text()).map((c) => ({ ...c, text: cueText(c.text).replace(/\s+/g, ' ').trim() }));
+        const chapters = m.getChaptersVtt ? vttToChapters(await (await m.getChaptersVtt()).text()) : [];
+        const mediaKey = `${m.name}|${m.size}`;
+        let quizId: string | undefined;
+        let items: QuizItem[] = [];
+        if (m.getQuizJson) {
+          const q = parseQuiz(await (await m.getQuizJson()).text()).quiz;
+          if (q) {
+            quizId = q.id;
+            items = q.items;
+            for (const [k, v] of await loadProgress(q.id)) prog.set(k, v);
+          }
+        }
+        const pack = packOfFolder(m.folder);
+        out.push({ pack, time: times[pack] ?? 0, clips: makeClips(mediaKey, cues, chapters), quizId, items, media: m, cues });
+      } catch {
+        /* unreadable file: skip it */
+      }
+    }
+    seenRef.current = (await kvGet<Record<string, number>>(SEEN_KV).catch(() => undefined)) ?? {};
+    setProgress(prog);
+    setSources(out);
+    const first = buildRound(out, seenRef.current, prog, 1);
+    setCards(first.map((c, idx) => ({ ...c, round: 1, idx })));
+    setActive(0);
+    feedRef.current?.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    if (visible && sources === null) void load();
+  }, [visible, sources, load]);
+
+  const sourceOf = useMemo(() => {
+    const m = new Map<string, Source>();
+    for (const s of sources ?? []) m.set(`${s.media.name}|${s.media.size}`, s);
+    return m;
+  }, [sources]);
+  const byQuiz = useMemo(() => new Map((sources ?? []).filter((s) => s.quizId).map((s) => [s.quizId!, s])), [sources]);
+
+  const card = cards[active] as FeedCard | undefined;
+  const clip = card?.kind === 'clip' ? card.clip : null;
+  const clipSrc = clip ? sourceOf.get(clip.mediaKey) : undefined;
+
+  // ------------------------------------------------------------------ which card is showing
+  const onScroll = () => {
+    setScrolling(true);
+    clearTimeout(scrollTimer.current);
+    scrollTimer.current = setTimeout(() => {
+      const f = feedRef.current;
+      if (!f) return;
+      setActive(Math.max(0, Math.min(cards.length - 1, Math.round(f.scrollTop / f.clientHeight))));
+      setScrolling(false);
+    }, 90);
+  };
+  const go = (d: number) => {
+    const f = feedRef.current;
+    if (f) f.scrollTo({ top: (active + d) * f.clientHeight, behavior: 'smooth' });
+  };
+
+  // the shared video sits over the active card's media box
+  const place = useCallback(() => {
+    const box = feedRef.current?.querySelector<HTMLElement>(`[data-idx="${active}"] .short-media`);
+    const root = rootRef.current;
+    if (!box || !root) return setRect(null);
+    const a = box.getBoundingClientRect();
+    const b = root.getBoundingClientRect();
+    setRect({ top: a.top - b.top, left: a.left - b.left, width: a.width, height: a.height });
+  }, [active]);
+  useLayoutEffect(() => {
+    if (!scrolling) place();
+  }, [place, scrolling, cards, visible]);
+  useEffect(() => {
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [place]);
+
+  // ------------------------------------------------------------------ playback of the active clip
+  const play = useCallback(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.play().then(
+      () => setNeedTap(false),
+      (e: unknown) => {
+        if ((e as { name?: string })?.name === 'NotAllowedError') setNeedTap(true);
+      },
+    );
+  }, []);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    setEnded(false);
+    if (!visible || !clip || !clipSrc) {
+      v.pause();
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const key = clip.mediaKey;
+      if (loadedKey.current !== key) {
+        let url = urls.current.get(key);
+        if (!url) {
+          const f = await clipSrc.media.getFile();
+          if (cancelled) return;
+          url = URL.createObjectURL(f);
+          urls.current.set(key, url);
+        }
+        loadedKey.current = key;
+        v.src = url;
+        await new Promise<void>((res) => {
+          const done = () => (v.removeEventListener('loadedmetadata', done), res());
+          v.addEventListener('loadedmetadata', done);
+        });
+        if (cancelled) return;
+      }
+      v.currentTime = clip.start;
+      setTime(clip.start);
+      play();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [clip, clipSrc, visible, play]);
+
+  // leaving Shorts: stop and free the files
+  useEffect(() => {
+    const u = urls.current;
+    return () => {
+      videoRef.current?.pause();
+      flushPackTime();
+      for (const url of u.values()) URL.revokeObjectURL(url);
+    };
+  }, []);
+
+  const markSeen = useCallback(
+    (c: Clip, round: number) => {
+      if (seenRef.current[c.key] && stats[round]?.clips.has(c.key)) return;
+      seenRef.current = { ...seenRef.current, [c.key]: Date.now() };
+      void kvSet(SEEN_KV, seenRef.current).catch(() => undefined);
+      setStats((s) => {
+        const r = s[round] ?? { clips: new Set<string>(), right: 0, asked: 0 };
+        return { ...s, [round]: { ...r, clips: new Set(r.clips).add(c.key) } };
+      });
+    },
+    [stats],
+  );
+
+  const onTime = () => {
+    const v = videoRef.current;
+    if (!v || !clip || !card) return;
+    const t = v.currentTime;
+    setTime(t);
+    if (t - clip.start >= Math.min(8, (clip.end - clip.start) / 2)) markSeen(clip, card.round);
+    if (t >= clip.end - 0.05) {
+      v.pause();
+      setEnded(true);
+    }
+  };
+
+  // time spent counts for the pack, like the player
+  useEffect(() => {
+    if (paused || !clipSrc) return;
+    let last = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      void addPackTime(clipSrc.media.folder, Math.min(2, (now - last) / 1000));
+      last = now;
+    }, 1000);
+    return () => clearInterval(id);
+  }, [paused, clipSrc]);
+
+  const toggle = () => {
+    const v = videoRef.current;
+    if (!v || !clip) return;
+    if (ended) {
+      v.currentTime = clip.start;
+      setEnded(false);
+      play();
+    } else if (v.paused) play();
+    else v.pause();
+  };
+
+  // keyboard (PC): arrows / j k move, space plays / pauses
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (['ArrowDown', 'PageDown', 'j'].includes(e.key)) (e.preventDefault(), go(1));
+      else if (['ArrowUp', 'PageUp', 'k'].includes(e.key)) (e.preventDefault(), go(-1));
+      else if (e.key === ' ' && clip) (e.preventDefault(), toggle());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // ------------------------------------------------------------------ quiz answers and more rounds
+  const answer = async (c: FeedCard & { kind: 'quiz' }, grade: Grade) => {
+    const k = `${c.quizId}|${c.item.id}`;
+    const p = await recordAnswer(c.quizId, c.item.id, grade, progress.get(k));
+    setProgress((m) => new Map(m).set(k, p));
+    setStats((s) => {
+      const r = s[c.round] ?? { clips: new Set<string>(), right: 0, asked: 0 };
+      return { ...s, [c.round]: { ...r, asked: r.asked + 1, right: r.right + (grade === 'again' ? 0 : 1) } };
+    });
+  };
+
+  const anotherRound = (round: number) => {
+    if (!sources) return;
+    const next = buildRound(sources, seenRef.current, progress, round + 1).map((c, i) => ({ ...c, round: round + 1, idx: cards.length + i }));
+    scrollTo.current = cards.length;
+    setCards((cs) => [...cs, ...next]);
+  };
+
+  useEffect(() => {
+    const f = feedRef.current;
+    if (scrollTo.current === null || !f) return;
+    f.scrollTo({ top: scrollTo.current * f.clientHeight, behavior: 'smooth' });
+    scrollTo.current = null;
+  }, [cards]);
+
+  const caption = clipSrc ? clipSrc.cues.find((c) => time >= c.start && time < c.end)?.text ?? '' : '';
+  const roundClips = (round: number) => cards.filter((c) => c.round === round && c.kind === 'clip').length;
+
+  // ------------------------------------------------------------------ render
+  if (!visible && sources === null) return null;
+  return (
+    <div className="shorts" ref={rootRef} hidden={!visible}>
+      {sources === null ? (
+        <div className="shorts-empty">Getting the shorts ready…</div>
+      ) : cards.length === 0 ? (
+        <div className="shorts-empty">
+          <div>
+            <p>No shorts yet.</p>
+            <p className="small">Shorts are made from packs kept in the app that have captions. Keep a pack (Home → Online → Keep in app) and come back.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="shorts-feed" ref={feedRef} onScroll={onScroll}>
+          {cards.map((c, i) => {
+            const key = `${c.round}-${c.idx}`;
+            if (c.kind === 'clip') {
+              const s = sourceOf.get(c.clip.mediaKey)!;
+              const isActive = i === active;
+              const pos = isActive ? Math.max(0, Math.min(1, (time - c.clip.start) / (c.clip.end - c.clip.start))) : 0;
+              const nInRound = cards.slice(0, i + 1).filter((x) => x.round === c.round && x.kind === 'clip').length;
+              return (
+                <section key={key} data-idx={i} className="short" onClick={isActive ? toggle : undefined}>
+                  <div className="short-head">
+                    <div className="short-pack">
+                      {displayTitle(s.media.name)} · {nInRound}/{roundClips(c.round)}
+                    </div>
+                    <div className="short-chapter">{c.clip.chapterTitle || `Part ${c.clip.n}`}</div>
+                  </div>
+                  <div className={`short-media ${s.media.kind === 'video' ? '' : 'audio-only'}`}>
+                    {s.media.kind !== 'video' && <Icon name="audio" size={56} />}
+                    {(!isActive || scrolling) && s.media.kind === 'video' && <div className="short-wait">{formatTime(c.clip.start)}</div>}
+                  </div>
+                  <div className="short-caption">{isActive ? caption : ''}</div>
+                  {isActive && (needTap || (paused && !ended)) && (
+                    <div className="short-hint">{needTap ? 'Tap to play' : 'Paused · tap to play'}</div>
+                  )}
+                  {isActive && ended && <div className="short-hint">Swipe up for the next one · tap to watch again</div>}
+                  <div className="short-actions" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      className="btn small-btn"
+                      onClick={() => {
+                        videoRef.current?.pause();
+                        onOpen(s.media, isActive ? Math.max(c.clip.start, time) : c.clip.start);
+                      }}
+                    >
+                      <Icon name="play" size={16} /> Watch from here
+                    </button>
+                  </div>
+                  <div className="short-bar">
+                    <span style={{ width: `${pos * 100}%` }} />
+                  </div>
+                </section>
+              );
+            }
+            if (c.kind === 'quiz') {
+              const s = byQuiz.get(c.quizId);
+              const k = `${c.quizId}|${c.item.id}`;
+              return (
+                <section key={key} data-idx={i} className="short quiz-short">
+                  <span className="short-tag">Quick check · {s ? displayTitle(s.media.name) : ''}</span>
+                  {i === active ? (
+                    <QuizCard
+                      item={c.item}
+                      progress={progress.get(k)}
+                      onAnswered={(g) => void answer(c, g)}
+                      footer={({ answered, right }) =>
+                        answered && (
+                          <div className="quiz-actions">
+                            {!right && s && (
+                              <button className="btn small-btn" onClick={() => onOpen(s.media, c.item.source.start)}>
+                                <Icon name="play" size={16} /> Watch the part that explains it
+                              </button>
+                            )}
+                            <button className="btn small-btn primary" onClick={() => go(1)}>
+                              Next
+                            </button>
+                          </div>
+                        )
+                      }
+                    />
+                  ) : (
+                    <p className="muted">A question about what you just watched.</p>
+                  )}
+                </section>
+              );
+            }
+            const st = stats[c.round];
+            return (
+              <section key={key} data-idx={i} className="short end-short">
+                <span className="short-tag">Round {c.round} done</span>
+                <div className="big">{st?.clips.size ?? 0}</div>
+                <div>short{st?.clips.size === 1 ? '' : 's'} watched</div>
+                {st && st.asked > 0 && (
+                  <div className="muted">
+                    {st.right} of {st.asked} question{st.asked === 1 ? '' : 's'} right
+                  </div>
+                )}
+                <p className="muted small">That’s a round. Take a break, or keep going on purpose.</p>
+                <div className="actions">
+                  <button className="btn" onClick={onHome}>
+                    Back to Home
+                  </button>
+                  <button className="btn primary" onClick={() => anotherRound(c.round)}>
+                    Another round
+                  </button>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <video
+        ref={videoRef}
+        className="shorts-video"
+        playsInline
+        preload="metadata"
+        onTimeUpdate={onTime}
+        onPlay={() => setPaused(false)}
+        onPause={() => setPaused(true)}
+        onClick={toggle}
+        style={
+          rect && clip && !scrolling && visible
+            ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height, visibility: clipSrc?.media.kind === 'video' ? 'visible' : 'hidden' }
+            : { visibility: 'hidden', top: 0, left: 0, width: 1, height: 1 }
+        }
+      />
+      {rect && clip && !scrolling && paused && !ended && !needTap && clipSrc?.media.kind === 'video' && (
+        <div className="short-paused" style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, position: 'absolute', inset: 'auto' }}>
+          <Icon name="play" />
+        </div>
+      )}
+    </div>
+  );
+}

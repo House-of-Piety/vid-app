@@ -1655,3 +1655,317 @@ details.pack > summary {
 .file-note {
   padding: 0 14px 10px;
 }
+
+/* ---------------------------------------------------------------- bottom tab bar */
+:root {
+  --tabbar-h: 60px;
+}
+.with-tabbar .home {
+  padding-bottom: calc(var(--tabbar-h) + 24px + var(--safe-b));
+}
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 4px;
+  height: calc(var(--tabbar-h) + var(--safe-b));
+  padding: 0 calc(10px + var(--safe-r)) var(--safe-b) calc(10px + var(--safe-l));
+  background: rgba(14, 14, 14, 0.94);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.tabbar button {
+  flex: 1;
+  max-width: 120px;
+  height: 46px;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tabbar button.on {
+  background: var(--bg-4);
+}
+.tabbar svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tabbar svg .fill {
+  fill: currentColor;
+  stroke: none;
+}
+.tabbar button.on svg {
+  stroke-width: 2.3;
+}
+
+/* ---------------------------------------------------------------- home sub tabs, filter chips, sort */
+.subtabs {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.subtabs button {
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 10px 14px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.subtabs button.on {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+.home-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chip {
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip.on {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+.sort-select {
+  margin-left: auto;
+  background: var(--bg-2);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+}
+.search-box {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--fg);
+  margin: 10px 0 6px;
+}
+
+/* ---------------------------------------------------------------- shorts */
+.shorts {
+  position: fixed;
+  inset: 0 0 calc(var(--tabbar-h) + var(--safe-b)) 0;
+  background: #000;
+  z-index: 30;
+}
+.shorts-feed {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.shorts-feed::-webkit-scrollbar {
+  display: none;
+}
+.short {
+  height: 100%;
+  margin: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(14px + var(--safe-t)) calc(16px + var(--safe-r)) 16px calc(16px + var(--safe-l));
+  overflow: hidden;
+}
+.short-head {
+  position: absolute;
+  top: calc(14px + var(--safe-t));
+  left: calc(16px + var(--safe-l));
+  right: calc(16px + var(--safe-r));
+  z-index: 2;
+}
+.short-pack {
+  font-size: 13px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.short-chapter {
+  font-size: 19px;
+  font-weight: 700;
+  margin-top: 2px;
+  line-height: 1.25;
+}
+.short-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #111;
+  border-radius: 10px;
+  overflow: hidden;
+  max-height: 55%;
+}
+.short-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.short-media.audio-only {
+  aspect-ratio: auto;
+  height: 38%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 30% 20%, #3a2a1a, #111 70%);
+}
+.short-media .short-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--fg-3);
+  font-size: 14px;
+}
+.short-paused {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.short-paused svg {
+  width: 64px;
+  height: 64px;
+  fill: rgba(255, 255, 255, 0.85);
+  filter: drop-shadow(0 2px 6px #000);
+}
+.short-caption {
+  min-height: 5.4em;
+  margin-top: 18px;
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+.short-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.short-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.short-actions {
+  position: absolute;
+  right: calc(12px + var(--safe-r));
+  bottom: 22px;
+  display: flex;
+  gap: 8px;
+  z-index: 2;
+}
+.short-actions .btn {
+  background: rgba(40, 40, 40, 0.85);
+}
+.short-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 70px;
+  text-align: center;
+  color: var(--fg-3);
+  font-size: 13px;
+}
+.short.quiz-short {
+  background: linear-gradient(160deg, #1d1a2b, #0c0c10);
+}
+.short.quiz-short .quiz-card {
+  max-height: 72%;
+  overflow-y: auto;
+}
+.short-tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+  margin-bottom: 10px;
+}
+.short.end-short {
+  text-align: center;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(160deg, #1f1a10, #0c0c0c);
+}
+.end-short .big {
+  font-size: 44px;
+  font-weight: 800;
+}
+.shorts-empty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--fg-2);
+}
+.bare-h2 {
+  margin-top: 4px;
+  min-height: 0;
+}
+.bare-h2:empty {
+  display: none;
+}
+.shorts-video {
+  position: absolute;
+  z-index: 3;
+  object-fit: contain;
+  background: #000;
+  border-radius: 10px;
+}

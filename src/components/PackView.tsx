@@ -37,8 +37,16 @@ export interface PackRow {
   first?: boolean;
 }
 
+/** Home's type filter. */
+export type TypeFilter = 'all' | 'video' | 'audio' | 'docs';
+const DOC_TYPES: FileType[] = ['pdf', 'practice', 'source'];
+export const passesFilter = (type: FileType, f: TypeFilter) =>
+  f === 'all' || (f === 'docs' ? DOC_TYPES.includes(type) : type === f);
+
 interface Props {
   title: string;
+  /** Only rows of this kind (the pack is hidden when none are left). */
+  filter?: TypeFilter;
   sub?: string;
   icon?: IconName;
   rows: PackRow[];
@@ -47,14 +55,16 @@ interface Props {
   open?: boolean;
 }
 
-export function PackView({ title, sub, icon = 'folder', rows, actions, progress, open = true }: Props) {
+export function PackView({ title, sub, icon = 'folder', rows: allRows, actions, progress, open = true, filter = 'all' }: Props) {
   const [tab, setTab] = useState<'study' | 'source'>('study');
+  const rows = allRows.filter((r) => passesFilter(r.type, filter));
   const sources = rows.filter((r) => r.source);
   const study = rows.filter((r) => !r.source);
   const showing = sources.length && (tab === 'source' || !study.length) ? sources : study;
   const sorted = [...showing].sort(
     (a, b) => Number(!!b.first) - Number(!!a.first) || TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.title.localeCompare(b.title, undefined, { numeric: true }),
   );
+  if (!rows.length && filter !== 'all') return null;
   return (
     <details className="pack" open={open}>
       <summary>

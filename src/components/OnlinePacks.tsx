@@ -34,7 +34,7 @@ import { cacheQuiz } from '../lib/quiz/store';
 import { saveFile } from '../lib/zipMedia';
 import type { Quiz } from '../lib/quiz/types';
 import { Icon } from './Icons';
-import { PackView, sidecarList, type PackRow } from './PackView';
+import { PackView, sidecarList, type PackRow, type TypeFilter } from './PackView';
 
 interface Props {
   visible: boolean;
@@ -48,6 +48,19 @@ interface Props {
   onStudy: (quiz: Quiz, warnings: string[], item?: MediaItem) => void;
   onQuizzesChanged: () => Promise<void>;
   onMessage: (m: string) => void;
+  /** Home's type filter. */
+  filter?: TypeFilter;
+  /** Search: only packs whose name or files contain all these words. */
+  query?: string;
+  /** Hide the section heading (Home's Online tab has its own). */
+  bare?: boolean;
+}
+
+/** Every word of the query appears in the text (accents and case ignored). */
+export function matchesQuery(text: string, query: string): boolean {
+  const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const t = norm(text);
+  return norm(query).split(/\s+/).filter(Boolean).every((w) => t.includes(w));
 }
 
 type Busy = { key: string; label: string; p: number };
@@ -65,7 +78,7 @@ function roleOf(name: string): Exclude<Role, 'media'> | null {
 }
 
 /** "Online packs": study packs in a private GitHub repo — browse, open one file online, keep, update. */
-export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDoc, onStudy, onQuizzesChanged, onMessage }: Props) {
+export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDoc, onStudy, onQuizzesChanged, onMessage, filter = 'all', query = '', bare }: Props) {
   const [cfg, setCfg] = useState<RemoteConfig | null | undefined>(undefined);
   const [form, setForm] = useState<{ repo: string; token: string } | null>(null);
   const [packs, setPacks] = useState<RemotePack[] | null>(null);
@@ -150,16 +163,20 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
 
   const byFolder = useMemo(() => {
     const m = new Map<string, RemotePack[]>();
-    for (const p of packs ?? []) m.set(p.folder, [...(m.get(p.folder) ?? []), p]);
+    const q = query.trim();
+    for (const p of packs ?? []) {
+      if (q && !matchesQuery([p.name, p.folder, ...(p.files ?? []).map((f) => f.name)].join(' '), q)) continue;
+      m.set(p.folder, [...(m.get(p.folder) ?? []), p]);
+    }
     return [...m.entries()];
-  }, [packs]);
+  }, [packs, query]);
 
   if (cfg === undefined) return null;
 
   return (
     <section>
-      <h2>
-        Online packs
+      <h2 className={bare ? 'bare-h2' : ''}>
+        {!bare && 'Online packs'}
         {cfg && (
           <>
             <button className="linkish small" onClick={() => void refresh()} disabled={loading || !!busy}>
@@ -220,6 +237,7 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
       {error && <p className="remote-error small">{error}</p>}
 
       {cfg && packs && packs.length === 0 && <p className="muted small">No packs in {cfg.repo} yet.</p>}
+      {cfg && packs && packs.length > 0 && byFolder.length === 0 && query.trim() && <p className="muted small">No online pack matches “{query.trim()}”.</p>}
       {cfg && !packs && !loading && !error && <p className="muted small">Connected to {cfg.repo}. Tap Refresh to list the packs.</p>}
 
       {cfg &&
@@ -250,10 +268,11 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
                   onStudy={onStudy}
                   onQuizzesChanged={onQuizzesChanged}
                   onMessage={onMessage}
+                  filter={filter}
                 />
-              ) : (
+              ) : filter === 'all' ? (
                 <ZipPack key={p.path} pack={p} got={done[p.path]} busy={busy} onGet={() => void getZip(p)} />
-              ),
+              ) : null,
             )}
           </div>
         ))}
@@ -303,10 +322,11 @@ interface FolderProps {
   onStudy: Props['onStudy'];
   onQuizzesChanged: Props['onQuizzesChanged'];
   onMessage: Props['onMessage'];
+  filter: TypeFilter;
 }
 
 /** A folder pack: every file listed by type without downloading; open one online, keep all, update changed files. */
-function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKeptVersions, onOpen, onOpenDoc, onStudy, onQuizzesChanged, onMessage }: FolderProps) {
+function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKeptVersions, onOpen, onOpenDoc, onStudy, onQuizzesChanged, onMessage, filter }: FolderProps) {
   const named = useMemo(() => remoteNamedFiles(cfg, pack), [cfg, pack]);
   const fileOf = useMemo(() => new Map(named.map((n, i) => [n, pack.files[i]])), [named, pack]);
   const media = useMemo(() => groupFiles(named), [named]);
@@ -541,8 +561,9 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
         changed.length ? `${changed.length} update${changed.length === 1 ? '' : 's'}` : keptAll ? 'kept in app' : isKept ? 'partly kept' : 'online: tap a file to open it without keeping'
       }${b ? ` · ${b.label} ${Math.round(b.p * 100)}%` : ''}`}
       rows={rows}
+      filter={filter}
       progress={b ? b.p : null}
-      open={!isKept || changed.length > 0}
+      open={(!isKept || changed.length > 0) && filter === 'all'}
       actions={
         <>
           {changed.length > 0 && (

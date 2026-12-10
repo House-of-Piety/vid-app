@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, isSourceFolder, kindLabel, sourceOf, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
+import { FILE_ACCEPT, kindOf, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, isSourceFolder, kindLabel, sourceOf, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
 import { durationOf, fmtDuration, totalsLine, useDurations } from '../lib/durations';
 import { cleanStorage, storageReport, type StorageReport } from '../lib/storageReport';
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
@@ -24,8 +24,9 @@ import { normalizeName } from '../lib/resume';
 import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
-import { OnlinePacks } from './OnlinePacks';
-import { PackView, sidecarList, type PackRow } from './PackView';
+import { OnlinePacks, matchesQuery } from './OnlinePacks';
+import { PackView, passesFilter, sidecarList, type FileType, type PackRow, type TypeFilter } from './PackView';
+import { loadPackTimes } from '../lib/packTime';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
 import { parseQuiz } from '../lib/quiz/parse';
 import type { Quiz } from '../lib/quiz/types';
@@ -41,7 +42,31 @@ interface Props {
   /** Files dropped anywhere on the window (handled by App). */
   dropped: File[] | null;
   onDroppedHandled: () => void;
+  /** Which bottom tab is showing (Shorts is drawn by App). */
+  tab: 'home' | 'search' | 'device';
 }
+
+type Sub = 'kept' | 'online';
+type Sort = 'az' | 'recent' | 'most' | 'least';
+const SORT_LABEL: Record<Sort, string> = { az: 'A–Z', recent: 'Recently added', most: 'Most time spent', least: 'Least time spent' };
+const FILTERS: { f: TypeFilter; label: string }[] = [
+  { f: 'all', label: 'All' },
+  { f: 'video', label: 'Videos' },
+  { f: 'audio', label: 'Audio' },
+  { f: 'docs', label: 'Docs' },
+];
+/** The row type a kept item is listed as. */
+const keptType = (i: ImportedItem): FileType =>
+  isDocItem(i) ? (isSourceFolder(i.folder) ? 'source' : isPdfName(i.name) ? 'pdf' : 'practice') : kindOf(i.name) === 'video' ? 'video' : 'audio';
+const stored = <T extends string>(key: string, ok: readonly T[], def: T): T => {
+  const v = localStorage.getItem(key) as T | null;
+  return v && ok.includes(v) ? v : def;
+};
+/** "2 h 05 min" / "14 min" spent. */
+const spent = (sec: number) => {
+  const m = Math.round(sec / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+};
 
 const BACKEND_LABEL: Record<Backend, string> = {
   opfs: 'private app files (OPFS)',
@@ -94,7 +119,7 @@ function docRow(d: NamedFile, onOpenDoc: (d: NamedFile) => void, actions?: PackR
   };
 }
 
-export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled }: Props) {
+export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled, tab }: Props) {
   const [library, setLibrary] = useState<MediaItem[]>([]);
   const [libraryDocs, setLibraryDocs] = useState<NamedFile[]>([]);
   const [picked, setPicked] = useState<MediaItem[]>([]);
@@ -106,6 +131,15 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const [imported, setImported] = useState<ImportedItem[]>([]);
   const [estimate, setEstimate] = useState<StorageReport | null>(null);
   const [cleaning, setCleaning] = useState(false);
+  const [sub, setSubState] = useState<Sub>(() => stored('homeSub', ['kept', 'online'] as const, 'kept'));
+  const [filter, setFilterState] = useState<TypeFilter>(() => stored('homeFilter', ['all', 'video', 'audio', 'docs'] as const, 'all'));
+  const [sort, setSortState] = useState<Sort>(() => stored('homeSort', ['az', 'recent', 'most', 'least'] as const, 'az'));
+  const [query, setQuery] = useState('');
+  const [packTimes, setPackTimes] = useState<Record<string, number>>({});
+  const [allContinue, setAllContinue] = useState(false);
+  const setSub = (v: Sub) => (localStorage.setItem('homeSub', v), setSubState(v));
+  const setFilter = (v: TypeFilter) => (localStorage.setItem('homeFilter', v), setFilterState(v));
+  const setSort = (v: Sort) => (localStorage.setItem('homeSort', v), setSortState(v));
   const [backend, setBackend] = useState<Backend | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<ResumeState | null>(null);
@@ -119,6 +153,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     setResumes(await listResume());
     setImported(await listImported());
     setEstimate(await storageReport());
+    setPackTimes(await loadPackTimes());
     setQuizzes(await listCachedQuizzes());
   };
 
@@ -414,6 +449,24 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const durations = useDurations([...allKeptMedia, ...libPacks.flatMap((p) => p.media.filter((m) => !playabilityProblem(m.name)))]);
   const dur = (m: { name: string; size: number }) => fmtDuration(durationOf(durations, m.name, m.size));
 
+  /** Kept packs in the chosen order; on Search only those matching the query. */
+  const shownKept = useMemo(() => {
+    const latest = (p: { items: ImportedItem[] }) => Math.max(...p.items.map((i) => i.addedAt));
+    const az = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { numeric: true });
+    const t = (p: { title: string }) => packTimes[p.title] ?? 0;
+    let list = [...keptPacks];
+    if (tab === 'search') list = list.filter((p) => matchesQuery([p.title, ...p.items.map((i) => i.name)].join(' '), query));
+    return list.sort((a, b) =>
+      tab !== 'home' || sort === 'az'
+        ? az(a, b)
+        : sort === 'recent'
+          ? latest(b) - latest(a) || az(a, b)
+          : sort === 'most'
+            ? t(b) - t(a) || az(a, b)
+            : t(a) - t(b) || az(a, b),
+    );
+  }, [keptPacks, packTimes, sort, tab, query]);
+
   /** Quizzes made for one of these media files. */
   const quizzesFor = (media: { name: string }[]) => quizzes.filter((q) => q.mediaName && media.some((m) => sameBase(m.name, q.mediaName)));
   const packedQuizIds = new Set([
@@ -490,6 +543,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         </button>
       </header>
 
+      {tab === 'device' && (
       <section className="actions">
         {canPickFolder() && (
           <button className="btn primary" onClick={openFolder}>
@@ -530,6 +584,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         </button>
         {canPickFolder() && <span className="muted small hide-touch">…or drop files anywhere</span>}
       </section>
+      )}
+      {tab === 'device' && libPacks.length === 0 && !scanning && (
+        <p className="muted small">Files on this phone or computer that you open here are listed below (they aren’t copied into the app). To have them offline with one tap, use “Keep in app”.</p>
+      )}
 
       {message && (
         <div className="notice" role="status">
@@ -550,11 +608,18 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         </div>
       )}
 
-      {resumes.length > 0 && (
+      {tab === 'home' && resumes.length > 0 && (
         <section>
-          <h2>Continue</h2>
+          <h2>
+            Continue
+            {resumes.length > 3 && (
+              <button className="linkish small" onClick={() => setAllContinue(!allContinue)}>
+                {allContinue ? 'Show less' : `Show all (${Math.min(30, resumes.length)})`}
+              </button>
+            )}
+          </h2>
           <ul className="list">
-            {resumes.slice(0, 30).map((r) => {
+            {resumes.slice(0, allContinue ? 30 : 3).map((r) => {
               const pct = r.duration > 0 ? (r.finished ? 100 : (r.position / r.duration) * 100) : 0;
               const avail = isAvailable(r);
               return (
@@ -588,7 +653,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         </section>
       )}
 
-      {looseQuizzes.length > 0 && (
+      {tab === 'device' && looseQuizzes.length > 0 && (
         <section>
           <h2>Study</h2>
           <ul className="list">
@@ -614,7 +679,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         </section>
       )}
 
-      {(libPacks.length > 0 || scanning) && (
+      {tab === 'device' && (libPacks.length > 0 || scanning) && (
         <section>
           <h2>
             Opened {scanning && <span className="muted small">scanning…</span>}
@@ -690,7 +755,54 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         </section>
       )}
 
+      {tab === 'home' && (
+        <>
+          <div className="subtabs" role="tablist">
+            {(['kept', 'online'] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={sub === v} className={sub === v ? 'on' : ''} onClick={() => setSub(v)}>
+                {v === 'kept' ? 'Kept in app' : 'Online'}
+              </button>
+            ))}
+          </div>
+          <div className="home-tools">
+            <div className="chips" role="group" aria-label="Show">
+              {FILTERS.map(({ f, label }) => (
+                <button key={f} className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {sub === 'kept' && (
+              <select className="sort-select" aria-label="Sort packs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SORT_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </>
+      )}
+      {tab === 'search' && (
+        <input
+          className="search-box"
+          type="search"
+          placeholder="Search packs and files"
+          aria-label="Search packs and files"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      )}
+
+      <div hidden={!((tab === 'home' && sub === 'online') || tab === 'search')}>
       <OnlinePacks
+        filter={tab === 'home' ? filter : 'all'}
+        query={tab === 'search' ? query : ''}
+        bare={tab === 'home'}
         visible={visible}
         keepZip={keepZip}
         keepPack={keepPack}
@@ -701,24 +813,26 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         onQuizzesChanged={async () => setQuizzes(await listCachedQuizzes())}
         onMessage={setMessage}
       />
+      </div>
 
+      {((tab === 'home' && sub === 'kept') || (tab === 'search' && query.trim() !== '' && shownKept.length > 0)) && (
       <section>
-        <h2>
-          Kept in app
-          {imported.length > 0 && (
+        <h2 className={tab === 'home' ? 'bare-h2' : ''}>
+          {tab === 'search' && 'Kept in app'}
+          {tab === 'home' && imported.length > 0 && (
             <button className="linkish small" onClick={() => void removeAllKept()}>
               Delete all
             </button>
           )}
         </h2>
-        {allKeptMedia.length > 0 && <p className="muted small">All kept: {totalsLine(durations, allKeptMedia)}</p>}
+        {tab === 'home' && allKeptMedia.length > 0 && <p className="muted small">All kept: {totalsLine(durations, allKeptMedia)}</p>}
         {imported.length === 0 ? (
           <p className="muted small">
             Nothing kept yet. Use “Keep in app” on a pack to copy it (video, audio, text, quiz) into app storage, so it opens with
             one tap, even offline and after iOS closes the app.
           </p>
         ) : (
-          keptPacks.map((pack) => {
+          shownKept.map((pack) => {
             const media = pack.items.filter((i) => !isDocItem(i));
             const docs = pack.items.filter(isDocItem);
             const packQuizzes = quizzesFor(media);
@@ -755,9 +869,16 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
               <PackView
                 key={pack.title}
                 title={pack.title}
-                sub={[packSub(pack.items.length, size), totalsLine(durations, media.map(importedToMedia))].filter(Boolean).join(' · ')}
+                sub={[
+                  packSub(pack.items.length, size),
+                  totalsLine(durations, media.map(importedToMedia)),
+                  (sort === 'most' || sort === 'least') && tab === 'home' ? `${spent(packTimes[pack.title] ?? 0)} spent` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 rows={rows}
-                open={keptPacks.length <= 3}
+                filter={tab === 'home' ? filter : 'all'}
+                open={(tab === 'search' && query.trim() !== '') || (tab === 'home' && filter !== 'all')}
                 actions={
                   <>
                     {media.length > 0 && zipBtn(asPack)}
@@ -775,6 +896,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
             );
           })
         )}
+        {tab === 'home' && imported.length > 0 && filter !== 'all' && !shownKept.some((p) => p.items.some((i) => passesFilter(keptType(i), filter))) && (
+          <p className="muted small">No {FILTERS.find((x) => x.f === filter)!.label.toLowerCase()} kept yet.</p>
+        )}
+        {tab === 'home' && (
         <p className="muted small">
           {estimate ? `Storage used ${formatBytes(estimate.usage)} (kept files ${formatBytes(estimate.kept)}) · free about ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ''}
           {backend ? ` · stored as ${BACKEND_LABEL[backend]}` : ''}{' '}
@@ -790,7 +915,9 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
             Check persistence
           </button>
         </p>
+        )}
       </section>
+      )}
     </div>
   );
 }
