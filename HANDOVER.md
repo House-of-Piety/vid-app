@@ -2,6 +2,10 @@
 
 ## Last session
 
+2026-12-10 — Made six study packs (Historia del Diseño Temas 0, 1, 2, 3, 6, 7) with the study skill on the ProDesk and pushed them to the Remote repo; removed the old Tema 4 pack (Sample kept for the live test). Then added to the app's PDF viewer: free pinch / Ctrl+wheel zoom, page bookmarks with a list, highlight / underline / notes stored on the device (`lib/pdfNotes.ts`, `ReadAlong.tsx`). Checked in desktop Chrome only. Answered whether a Kindle Paperwhite 2024 could run the app: no (jailbreak is firmware-limited, the e-ink browser can't run the app, no video); suggested an iPad with Guided Access (or an Android tablet in kiosk mode) for a distraction-free bigger screen. Ported two Kokoromake fixes into `skills/kokoromake/` (HTML sources in the marked PDF, Windows temp-file crash; title ≤ 55 characters).
+
+Earlier:
+
 2026-12-04 — Online packs: new private repo `House-of-Piety/Remote` (clone in a `Remote` folder on User's desktop) for study zips, with `push-packs` to split big zips into parts and push. The app lists and downloads packs from it with a read-only token into Kept in app (`lib/remote.ts`, `OnlinePacks.tsx`). Tested live in node and simulated in desktop Chrome; deployed. User still has to create the token.
 
 Earlier, 2026-12-03 (later) — Study .zip packs (open in place, Save as zip; study skill writes a stored zip), video keeps playing when leaving the app (PiP button + hidden-audio hand-off), all deployed. Auto-deploy set up: on User's PC `git push` updates both Video-control and vid-app, with a local pre-push hook guarding against personal info. User asked about storing zips in a private GitHub repo reachable only through the app; options explained (token, separate repo, encryption, 100 MB file limit / Releases) and User chose to leave it for now. Nothing verified on a real iPhone yet.
@@ -11,6 +15,10 @@ Earlier 2026-12-03 — Quiz system designed ([docs/QUIZ.md](docs/QUIZ.md)), `qui
 Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA (Vite + React + TypeScript) that plays local audio/video with chapters, resumes reliably, keeps files in app storage, supports lock-screen/headphone chapter controls, and has a Cardboard VR mode that reads the viewer's QR code profile and does its own lens-distortion pass. Deployed to GitHub Pages from `House-of-Piety/vid-app`; development and docs live in `House-of-Piety/Video-control`. Checked vid-app for personal information (none found). Not yet tested on an iPhone.
 
 ## What changed
+
+- 2026-12-10 — PDF viewer: pinch / Ctrl+wheel zoom 40–600 %, bookmarks + list, highlight / underline (snap to text lines) / notes, stored per PDF in IndexedDB; Help text; `tests/pdfNotes.test.ts`.
+- 2026-12-10 — `skills/kokoromake/`: make_source_pdf.py handles `.html` sources and no longer crashes cleaning its temp folder on Windows; title length limit documented.
+- 2026-12-10 — Remote repo: Historia Temas 0, 1, 2, 3, 6, 7 added; old Tema 4 pack removed (v2 kept); Sample kept.
 
 - 2026-12-04 — PiP: iPhone Home Screen apps refuse it (Apple / WebKit bug 303885); the button now says so and points to a Safari tab instead of doing nothing.
 - 2026-12-04 — Online packs (download study zips from the private Remote repo); Remote repo created with README, push-packs.py/.cmd and Sample.zip.
@@ -32,7 +40,13 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
-- [ ] Create the fine-grained token for House-of-Piety/Remote (Contents: Read-only) and connect it in the app on PC and iPhone (User). Delete `Sample.zip` from Remote once real packs are there.
+- [ ] Try the PDF zoom / bookmarks / highlights / notes on the iPhone, beside the player and on their own (User).
+- [ ] Decide on Tema 2's two corrected facts (keep corrections or match the text).
+- [ ] Update User's installed kokoromake / study skills from `skills/` (claude.ai plugin is older).
+- [x] PDF zoom, bookmarks, annotations (2026-12-10).
+- [x] Historia del Diseño packs 0–3, 6, 7 on Remote (2026-12-10).
+
+- [ ] Create the fine-grained token for House-of-Piety/Remote (Contents: Read-only) and connect it in the app on PC and iPhone (User). Keep the Sample pack on Remote: `tests/remote.test.ts` uses it (User, 2026-12-10).
 - [x] Remote repo + Online packs in the app (2026-12-04).
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
 - [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
@@ -54,6 +68,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Needs testing
 
+- [ ] iPhone: pinch zoom in a PDF (no page zoom), one-finger highlight with a tool on, two-finger scroll while a tool is on, note editor with the keyboard, marks still there after reopening the PDF (on its own and from the player).
+
 - [ ] Online packs with a real token: PC (Chrome/Edge) and iPhone; a pack over 90 MiB (split into parts) on both.
 - [ ] iPhone: background audio with screen locked; lock-screen ⏮/⏭ = chapters; AirPods.
 - [ ] iPhone: Keep in app backend (OPFS on Safari 26+, worker fallback before) and reopen after the app is killed.
@@ -67,6 +83,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] iPhone: pinch zoom/pan (no page zoom, no accidental play/pause); captions follow the zoomed picture.
 
 ## Pending decisions
+
+- Kindle Paperwhite 2024 for Chapter Player: not feasible (answered 2026-12-10). For a bigger, distraction-free screen: iPad + Guided Access (recommended) or an Android tablet in kiosk mode; e-ink Android (Boox) only for audio + reading.
 
 - ~~Cloud library for zips~~ built 2026-12-04 as Online packs (download only, no encryption; Releases ruled out: no CORS). Original note (2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
 - Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Phases 1, 2, 4 built; 3 later, 6 skipped.

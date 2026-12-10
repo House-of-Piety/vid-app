@@ -1,4 +1,4 @@
-# Active context — 2026-12-04
+# Active context — 2026-12-10
 
 ## What's live
 
@@ -26,7 +26,14 @@
 
 - Packs (2026-12-08): Opened / Online / Kept in app as one folder per pack with files labelled by type, delete pack, PDF and practice page on their own, `- Guion.pdf` matched for read along. Remote repo converted to folder packs (push-packs.py unpacks zips; pushed `3f65e23`); online: open one file, keep, Update only changed files. Checked in desktop Chrome (real v2 zip; online with simulated GitHub answers) and by the live node test; not yet on an iPhone.
 
+- PDF zoom / bookmarks / annotations (2026-12-10, commit `affb678`): pinch or Ctrl + wheel zoom 40–600 % around the fingers, page bookmarks + list, highlight / underline snapping to text lines, notes; stored in IndexedDB per PDF (name + size). Checked in desktop Chrome (mouse drag, synthetic Ctrl+wheel and two-finger touch events, the point under the fingers stays within 2 px on pages 1 and 7, phone size). `npm test`: 104 pass. Deployed by the devend push.
+
+- Study packs (2026-12-10): Historia del Diseño Temas 0, 1, 2, 3, 6, 7 made with the study skill (1:1 text, every slide and text-PDF photo shown, captions of works narrated, quizzes 39–56 items) and pushed to the Remote repo under `Historia/`. Old Tema 4 pack removed from Remote (v2 stays); Sample kept (the live test uses it).
+
 ## Not verified (to check)
+
+- PDF zoom / bookmarks / annotations on a real iPhone (real pinch, one-finger drawing with a tool on, note editor keyboard) and inside the player's read-along panel at phone sizes.
+- The new Historia packs opened from Online packs in the app (only the pushes were checked).
 
 - Everything on a real iPhone: install to home screen, airplane-mode cold start, Files picker with .vtt, background audio, lock-screen chapter buttons, AirPods, OPFS backend actually chosen, motion permission + head tracking, wake lock in standalone, VR frame rate (target 60 fps on iPhone 13 Pro), camera QR scan. Checklist: [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md).
 - Live site with the network actually off (only the local preview was tested offline).
@@ -53,6 +60,8 @@
 
 ## Next steps, in order
 
+0. User: open the new Historia packs (Online packs → Refresh → Historia) and try the PDF zoom / bookmarks / highlights on the iPhone; report what feels wrong.
+
 1. User makes a fine-grained token (House-of-Piety/Remote, Contents: Read-only; steps in the Remote README) and connects it in the app on PC and iPhone.
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
 2. User tests on the iPhone: study .zip, and leaving the app during a video (sound continues, PiP).
@@ -61,6 +70,8 @@
 5. Optional: bump GitHub Actions to Node-24 versions when available.
 
 ## Open questions for User
+
+- Tema 2 narration corrects two facts in the professor's text (Second Amendment, not "5ª Enmienda"; Bell was Scottish-born, not English). Keep the corrections or match the text?
 
 - Waiting on iPhone test results.
 - Cloud library for zips in a private GitHub repo: parked ("Leave it for now", 2026-12-03); see HANDOVER Pending decisions.

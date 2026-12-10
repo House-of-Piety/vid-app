@@ -39,7 +39,7 @@ Files with the same `<name>` belong together:
 | `<name>.mp4` | H.264/AAC video with the same chapters |
 | `<name>.chapters.vtt` | WebVTT chapter list, one cue per chapter, cue text = title (takes priority over embedded chapters) |
 | `<name>.captions.vtt` | Timed captions of the narration (shown as a transcript line for audio, or captions on video) |
-| `<name>.pdf` (or `<name> - Guion.pdf`) | The narrated text, shown beside the player with the book button ("Read along") or on its own; its bookmarks = chapter titles |
+| `<name>.pdf` (or `<name> - Guion.pdf`) | The narrated text, shown beside the player with the book button ("Read along") or on its own; its bookmarks = chapter titles. Any PDF can be pinch-zoomed, bookmarked, highlighted, underlined and annotated (kept on the device) |
 | `<name>.practica.html` (any `.html`) | A practice page, opened inside the app in a sandbox |
 
 Select the media file and its `.vtt` / `.pdf` files together (or open the whole folder on PC).
