@@ -327,6 +327,7 @@ Write `config.json` from the answers, e.g. `{"lang": "es", "speed": 0.95, "break
 - `"output"`: `"chapters"` = one file with chapter marks; `"single"` = one file without chapter marks (no `.chapters.vtt`); `"split"` = one file per chapter (each file then carries a single chapter mark with its title). Older configs with `"chapters": true/false` still work (true = split, false = chapters).
 - `"subs"` (video only): `"separate"` (default) / `"burn"` / `"none"` — the answer to question 8. It is saved in the kit's `kit.json`, so make_video.py does the right thing with no extra flags.
 - Keep the job folder short (`~/tts-studio/jobs/<short-name>/`): a long path such as a OneDrive folder goes over the Windows 260-character limit once the long file names are added.
+- Keep `"title"` at **55 characters or fewer** (e.g. `Historia del Diseño - Tema 7 - Aerodinámico y orgánico`). The title appears three times in the marked PDF's path inside the Remote clone (`Remote/<group>/<title>/Source - <title>/<title> - Source (marked).pdf`), and push-packs.py fails past 260 characters (seen 2026-12-10 with a 66-character title). Changing the title after rendering: edit config.json, delete the old library folder and `video_kit/<old title>/`, and run render.py again (cached `parts/` make it quick).
 
 Run it in the background and poll, because long scripts take a while (roughly 1 minute of waiting per minute of audio on the i5-8500): use the Bash tool's background mode (Claude Code on Windows) or `nohup python3 render.py > render.log 2>&1 &` on Linux, then check the last progress line (`ch x/y para a/b`).
 
@@ -830,7 +831,7 @@ Next to the media, in the library folder, `Source - <name>/` holds the source ma
 - each chapter has its own colour; **highlight** = used (the script tells this part), **underline** = key point (definition, name, date, number the script states), **box** = figure shown in the video;
 - a small label next to each mark, "C3 ¶2" = chapter 3, paragraph 2 of the script; hovering a mark (on PC) shows the chapter title and the start of that paragraph;
 - a first page with the legend, every chapter in its colour with its start time and the source pages it uses (tap a chapter to jump there), and a list of anything not found or not included;
-- PDFs go in as they are, images as pages, `.txt` / `.md` typeset; Word, PowerPoint and OpenDocument files only when LibreOffice is installed (otherwise they are listed as not included, and stay in the Source folder as files).
+- PDFs go in as they are, images as pages, `.txt` / `.md` typeset, `.html` laid out (styles and images dropped); Word, PowerPoint and OpenDocument files only when LibreOffice is installed (otherwise they are listed as not included, and stay in the Source folder as files).
 
 The folder's name carries the pack's name so several packs never mix up their sources. Chapter Player shows it in the pack's **Source** tab (the marked PDF first); images and PDFs open in the app, other files can be saved to the device.
 
@@ -943,6 +944,22 @@ def to_pdf(path, tmp):
         img = pymupdf.open(path)
         doc = pymupdf.open('pdf', img.convert_to_pdf())
         return doc, None
+    if ext in ('.html', '.htm'):
+        raw = open(path, encoding='utf-8', errors='replace').read()
+        raw = re.sub(r'(?is)<(script|style|svg)[\s>].*?</(script|style|svg)\s*>', '', raw)
+        raw = re.sub(r'(?is)<(img|link|meta)[\s/>][^>]*>', '', raw)
+        story = pymupdf.Story(html=raw, user_css='body{font-family:sans-serif;font-size:10.5pt;line-height:1.35}')
+        out = os.path.join(tmp, os.path.basename(path) + '.pdf')
+        writer = pymupdf.DocumentWriter(out)
+        rect = pymupdf.paper_rect('a4')
+        more = True
+        while more:
+            dev = writer.begin_page(rect)
+            more, _ = story.place(rect + (50, 50, -50, -50))
+            story.draw(dev)
+            writer.end_page()
+        writer.close()
+        return pymupdf.open('pdf', open(out, 'rb').read()), None
     if ext in TXT_EXT:
         doc = pymupdf.open()
         text = open(path, encoding='utf-8', errors='replace').read()
@@ -958,7 +975,7 @@ def to_pdf(path, tmp):
             story.draw(dev)
             writer.end_page()
         writer.close()
-        return pymupdf.open(out), None
+        return pymupdf.open('pdf', open(out, 'rb').read()), None
     if ext in OFFICE_EXT:
         office = shutil.which('soffice') or next((p for p in (r'C:\Program Files\LibreOffice\program\soffice.exe',
                                                               r'C:\Program Files (x86)\LibreOffice\program\soffice.exe') if os.path.exists(p)), None)
@@ -968,7 +985,7 @@ def to_pdf(path, tmp):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
         out = os.path.join(tmp, os.path.splitext(os.path.basename(path))[0] + '.pdf')
         if os.path.exists(out):
-            return pymupdf.open(out), None
+            return pymupdf.open('pdf', open(out, 'rb').read()), None
         return None, 'LibreOffice could not convert it'
     return None, 'this file type is not shown in the combined PDF'
 
