@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, isSourceFolder, kindLabel, sourceOf, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
+import { durationOf, fmtDuration, totalsLine, useDurations } from '../lib/durations';
 import { cleanStorage, storageReport, type StorageReport } from '../lib/storageReport';
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
@@ -409,6 +410,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     return [...m.values()].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
   }, [imported]);
 
+  const allKeptMedia = useMemo(() => imported.filter((i) => !isDocItem(i)).map(importedToMedia), [imported]);
+  const durations = useDurations([...allKeptMedia, ...libPacks.flatMap((p) => p.media.filter((m) => !playabilityProblem(m.name)))]);
+  const dur = (m: { name: string; size: number }) => fmtDuration(durationOf(durations, m.name, m.size));
+
   /** Quizzes made for one of these media files. */
   const quizzesFor = (media: { name: string }[]) => quizzes.filter((q) => q.mediaName && media.some((m) => sameBase(m.name, q.mediaName)));
   const packedQuizIds = new Set([
@@ -645,7 +650,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                   type: it.kind,
                   source: isSourceFolder(it.folder),
                   title: displayTitle(it.name),
-                  detail: [`${it.ext.toUpperCase()} · ${formatBytes(it.size)}`, sidecarList(it)].filter(Boolean).join(' · '),
+                  detail: [`${it.ext.toUpperCase()} · ${formatBytes(it.size)}`, dur(it), sidecarList(it)].filter(Boolean).join(' · '),
                   onOpen: () => onOpen(it),
                   problem: playabilityProblem(it.name),
                 }),
@@ -657,7 +662,11 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
               <PackView
                 key={pack.key}
                 title={pack.title}
-                sub={packSub(pack.media.length + pack.docs.length, size, keptAll ? ' · kept in app' : ' · not kept: open it again from the file next time')}
+                sub={packSub(
+                  pack.media.length + pack.docs.length,
+                  size,
+                  [totalsLine(durations, pack.media), keptAll ? 'kept in app' : 'not kept: open it again from the file next time'].filter(Boolean).map((x) => ` · ${x}`).join(''),
+                )}
                 rows={rows}
                 progress={busy?.what === 'keep' ? busy.p : null}
                 actions={
@@ -702,6 +711,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
             </button>
           )}
         </h2>
+        {allKeptMedia.length > 0 && <p className="muted small">All kept: {totalsLine(durations, allKeptMedia)}</p>}
         {imported.length === 0 ? (
           <p className="muted small">
             Nothing kept yet. Use “Keep in app” on a pack to copy it (video, audio, text, quiz) into app storage, so it opens with
@@ -733,7 +743,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                   type: m.kind,
                   source: isSourceFolder(m.folder),
                   title: displayTitle(it.name),
-                  detail: [`${m.ext.toUpperCase()} · ${formatBytes(it.size)}`, sidecarList(m)].filter(Boolean).join(' · '),
+                  detail: [`${m.ext.toUpperCase()} · ${formatBytes(it.size)}`, dur(m), sidecarList(m)].filter(Boolean).join(' · '),
                   onOpen: () => onOpen(m),
                   actions: trash(it),
                 };
@@ -745,7 +755,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
               <PackView
                 key={pack.title}
                 title={pack.title}
-                sub={packSub(pack.items.length, size)}
+                sub={[packSub(pack.items.length, size), totalsLine(durations, media.map(importedToMedia))].filter(Boolean).join(' · ')}
                 rows={rows}
                 open={keptPacks.length <= 3}
                 actions={

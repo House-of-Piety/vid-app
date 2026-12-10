@@ -1,3 +1,4 @@
+import { noteDuration } from '../lib/durations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem } from '../lib/media';
 import { isIOS, playabilityProblem } from '../lib/media';
@@ -285,6 +286,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     const d = el.duration;
     setDuration(d);
     if (!file) return;
+    noteDuration(item.name, file.size, d);
     const key = resumeKey(item.name, file.size, d);
     keyRef.current = key;
     const saved = await getResume(key);

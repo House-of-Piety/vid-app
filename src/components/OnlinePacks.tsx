@@ -1,3 +1,4 @@
+import { durationOf, fmtDuration, totalsLine, useDurations } from '../lib/durations';
 import { useEffect, useMemo, useState } from 'react';
 import { baseOf, docsFrom, formatBytes, groupFiles, isMediaName, isPackDoc, isPdfName, isQuizName, isSourceFolder, kindLabel, matchPdfs, sourceOf, type MediaItem, type NamedFile } from '../lib/media';
 import { normalizeName } from '../lib/resume';
@@ -484,6 +485,8 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     return isFetched(f) ? 'downloaded for now' : 'online';
   };
 
+  const durations = useDurations(media.map((m) => ({ name: m.name, size: m.size, kind: m.kind === 'video' ? 'video' : 'audio' })));
+  const totals = totalsLine(durations, media);
   const rows: PackRow[] = [
     ...media.map((m): PackRow => {
       const n = named.find((x) => x.get === m.getFile)!;
@@ -492,7 +495,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
         type: m.kind,
         source: isSourceFolder(m.folder),
         title: displayTitle(m.name),
-        detail: [`${m.ext.toUpperCase()} · ${formatBytes(m.size)}`, sidecarList(m), status(n, keptMedia(m.name, m.folder))].filter(Boolean).join(' · '),
+        detail: [`${m.ext.toUpperCase()} · ${formatBytes(m.size)}`, fmtDuration(durationOf(durations, m.name, m.size)), sidecarList(m), status(n, keptMedia(m.name, m.folder))].filter(Boolean).join(' · '),
         onOpen: busy ? undefined : () => void openMedia(m),
       };
     }),
@@ -534,7 +537,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     <PackView
       title={pack.name}
       icon="cloud"
-      sub={`${pack.files.length} files · ${formatBytes(pack.size)} · ${
+      sub={`${pack.files.length} files · ${formatBytes(pack.size)}${totals ? ` · ${totals}` : ''} · ${
         changed.length ? `${changed.length} update${changed.length === 1 ? '' : 's'}` : keptAll ? 'kept in app' : isKept ? 'partly kept' : 'online: tap a file to open it without keeping'
       }${b ? ` · ${b.label} ${Math.round(b.p * 100)}%` : ''}`}
       rows={rows}

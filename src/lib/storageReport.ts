@@ -111,6 +111,12 @@ async function scan(withRemote: boolean): Promise<Scan> {
         }
       }
     }
+    // the app keeps nothing else in OPFS: anything more at the top level is a leftover
+    for await (const [name, h] of root.entries()) {
+      if (name === IMPORTS || REMOTE.includes(name)) continue;
+      report.leftovers += await sizeOf(h);
+      remove.push(() => root.removeEntry(name, { recursive: true }));
+    }
     for (const d of REMOTE) {
       const h = await root.getDirectoryHandle(d).catch(() => null);
       if (!h) continue;
