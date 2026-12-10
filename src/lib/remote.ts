@@ -198,6 +198,9 @@ interface Sink {
 }
 
 const TMP_DIR = 'remote-download';
+let active = 0;
+/** A download is running (its temporary file must not be removed). */
+export const remoteBusy = () => active > 0;
 /** Files opened online (not kept): removed when the app starts next time. */
 const CACHE_DIR = 'remote-cache';
 
@@ -260,7 +263,11 @@ async function downloadParts(
   onProgress?: (p: number) => void,
   signal?: AbortSignal,
 ): Promise<File> {
-  const sink = await makeSink(dir, type);
+  active++;
+  const sink = await makeSink(dir, type).catch((e) => {
+    active--;
+    throw e;
+  });
   const total = sizeOf(parts) || 1;
   let done = 0;
   try {
@@ -284,6 +291,8 @@ async function downloadParts(
   } catch (e) {
     await sink.abort();
     throw e;
+  } finally {
+    active--;
   }
 }
 
@@ -304,6 +313,11 @@ export function fetchRemoteFile(cfg: RemoteConfig, file: RemoteFile, onProgress?
     opened.set(key, p);
   }
   return p;
+}
+
+/** The cached copies were removed: download again next time. */
+export function forgetRemoteCache() {
+  opened.clear();
 }
 
 /** Already downloaded this session (opens instantly). */

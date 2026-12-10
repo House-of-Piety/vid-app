@@ -31,6 +31,9 @@ export interface ImportedItem {
 
 const ROOT = 'imports';
 
+/** Items being written right now (the storage clean-up skips them). */
+export const importsInProgress = new Set<string>();
+
 async function opfsRoot(): Promise<FileSystemDirectoryHandle | null> {
   try {
     return (await navigator.storage?.getDirectory?.()) ?? null;
@@ -129,6 +132,7 @@ export async function importItem(media: MediaItem, onProgress?: (p: number) => v
   if (media.getPdf) parts.push({ role: 'pdf', file: await media.getPdf() });
   const total = parts.reduce((s, p) => s + p.file.size, 0) || 1;
   let done = 0;
+  importsInProgress.add(id);
   try {
     for (const p of parts) {
       await writeOne(backend, id, p.role, p.file, (f) => onProgress?.((done + f * p.file.size) / total));
@@ -136,6 +140,7 @@ export async function importItem(media: MediaItem, onProgress?: (p: number) => v
     }
   } catch (e) {
     await removeData({ id, backend, files: parts.map((p) => ({ role: p.role })) as ImportedFile[] } as ImportedItem).catch(() => undefined);
+    importsInProgress.delete(id);
     throw e;
   }
   const item: ImportedItem = {
@@ -147,7 +152,7 @@ export async function importItem(media: MediaItem, onProgress?: (p: number) => v
     backend,
     files: parts.map((p) => ({ role: p.role, name: p.file.name, size: p.file.size, type: p.file.type })),
   };
-  await idbPut('imports', item);
+  await idbPut('imports', item).finally(() => importsInProgress.delete(id));
   void requestPersist();
   return item;
 }
@@ -167,10 +172,12 @@ export async function importDoc(doc: NamedFile, onProgress?: (p: number) => void
   const backend = await detectBackend();
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const file = await doc.get();
+  importsInProgress.add(id);
   try {
     await writeOne(backend, id, 'media', file, onProgress);
   } catch (e) {
     await removeData({ id, backend, files: [{ role: 'media' }] } as ImportedItem).catch(() => undefined);
+    importsInProgress.delete(id);
     throw e;
   }
   const item: ImportedItem = {
@@ -182,7 +189,7 @@ export async function importDoc(doc: NamedFile, onProgress?: (p: number) => void
     backend,
     files: [{ role: 'media', name: doc.name, size: file.size, type: file.type }],
   };
-  await idbPut('imports', item);
+  await idbPut('imports', item).finally(() => importsInProgress.delete(id));
   void requestPersist();
   return item;
 }

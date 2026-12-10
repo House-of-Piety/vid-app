@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FILE_ACCEPT, baseOf, docsFrom, formatBytes, groupFiles, isPdfName, isQuizName, isSourceFolder, kindLabel, sourceOf, namedFromFiles, playabilityProblem, type MediaItem, type NamedFile } from '../lib/media';
+import { cleanStorage, storageReport, type StorageReport } from '../lib/storageReport';
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
@@ -13,7 +14,6 @@ import {
   isDocItem,
   listImported,
   requestPersist,
-  storageEstimate,
   type Backend,
   type ImportedItem,
 } from '../lib/importStore';
@@ -103,7 +103,8 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const [scanning, setScanning] = useState(false);
   const [resumes, setResumes] = useState<ResumeState[]>([]);
   const [imported, setImported] = useState<ImportedItem[]>([]);
-  const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null);
+  const [estimate, setEstimate] = useState<StorageReport | null>(null);
+  const [cleaning, setCleaning] = useState(false);
   const [backend, setBackend] = useState<Backend | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<ResumeState | null>(null);
@@ -116,7 +117,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const refresh = async () => {
     setResumes(await listResume());
     setImported(await listImported());
-    setEstimate(await storageEstimate());
+    setEstimate(await storageReport());
     setQuizzes(await listCachedQuizzes());
   };
 
@@ -290,6 +291,17 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       setMessage(`Couldn’t make the zip: ${e instanceof Error ? e.message : e}`);
     } finally {
       setPackBusy(null);
+    }
+  }
+
+  async function cleanUp() {
+    setCleaning(true);
+    try {
+      const freed = await cleanStorage();
+      await refresh();
+      setMessage(freed > 0 ? `Freed ${formatBytes(freed)}. Kept files weren’t touched.` : 'Nothing left over to remove.');
+    } finally {
+      setCleaning(false);
     }
   }
 
@@ -754,8 +766,16 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
           })
         )}
         <p className="muted small">
-          {estimate ? `Storage used ${formatBytes(estimate.usage)} · free about ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ''}
+          {estimate ? `Storage used ${formatBytes(estimate.usage)} (kept files ${formatBytes(estimate.kept)}) · free about ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ''}
           {backend ? ` · stored as ${BACKEND_LABEL[backend]}` : ''}{' '}
+          {estimate && estimate.leftovers + estimate.remoteCache > 1e6 && (
+            <>
+              · {formatBytes(estimate.leftovers + estimate.remoteCache)} left over from unfinished downloads or files opened online{' '}
+              <button className="linkish small" disabled={cleaning || packBusy !== null} onClick={() => void cleanUp()}>
+                {cleaning ? 'Cleaning…' : 'Clean up'}
+              </button>{' '}
+            </>
+          )}
           <button className="linkish small" onClick={async () => setMessage((await requestPersist()) ? 'Storage is persistent: the browser won’t clear it automatically.' : 'The browser didn’t grant persistent storage (it may still keep your files; installing the app helps).')}>
             Check persistence
           </button>
