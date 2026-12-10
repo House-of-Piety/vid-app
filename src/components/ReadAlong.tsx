@@ -1,7 +1,13 @@
 /**
  * Read-along panel: shows the media's `<name>.pdf` (the narrated text from Kokoromake) beside the
- * video / audio. Free scrolling, never follows playback on its own; "Current chapter" jumps to the
- * page where the playing chapter starts (from the PDF's bookmarks, else by finding the title text).
+ * video / audio, and any PDF on its own (DocViewer). Free scrolling, never follows playback on its
+ * own; "Current chapter" jumps to the page where the playing chapter starts (from the PDF's
+ * bookmarks, else by finding the title text).
+ *
+ * Free zoom: pinch (two fingers) or Ctrl + wheel / trackpad pinch, 40–600 %, around the fingers;
+ * the − / + buttons step by 25 %. While pinching the pages are scaled with a CSS transform; on release
+ * the pages are laid out and drawn again at the new size.
+ * Bookmarks and annotations (highlight, underline, notes) are kept on the device: lib/pdfNotes.ts.
  *
  * pdf.js (legacy build, for older Safari) is bundled and loaded only when the panel opens; its
  * worker is a bundled asset, so it works offline once the service worker has cached it.
@@ -9,6 +15,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { Icon } from './Icons';
+import {
+  COLORS,
+  emptyNotes,
+  groupLines,
+  loadNotes,
+  notesKey,
+  saveNotes,
+  selectionRects,
+  toggleBookmark,
+  type Line,
+  type Mark,
+  type MarkKind,
+  type PdfNotes,
+} from '../lib/pdfNotes';
 
 type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 let pdfjs: Promise<PdfJs> | null = null;
@@ -24,7 +44,10 @@ function loadPdfJs(): Promise<PdfJs> {
 
 const GAP = 10; // px between pages
 const PAD = 10; // px around the pages
-const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 6;
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+type Tool = MarkKind | null;
 const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 
 interface Props {
@@ -118,18 +141,63 @@ async function chapterSpots(doc: PDFDocumentProxy, titles: string[]): Promise<Sp
   return out;
 }
 
+/** Text lines of a page as page fractions (for snapping highlights to the text), cached per page. */
+async function pageLines(doc: PDFDocumentProxy, index: number): Promise<Line[]> {
+  const page = await doc.getPage(index + 1);
+  const vp = page.getViewport({ scale: 1 });
+  const items = (await page.getTextContent()).items;
+  const boxes = [];
+  for (const it of items) {
+    if (!('str' in it) || !it.str.trim()) continue;
+    const [, , , d, e, f] = it.transform as number[];
+    const h = it.height || Math.abs(d) || 10;
+    // corners in PDF space (a little below the baseline for descenders) → viewport → fractions
+    const [ax, ay] = vp.convertToViewportPoint(e, f - h * 0.22);
+    const [bx, by] = vp.convertToViewportPoint(e + it.width, f + h * 0.88);
+    const x = Math.min(ax, bx) / vp.width;
+    const y = Math.min(ay, by) / vp.height;
+    boxes.push({ x, y, w: Math.abs(bx - ax) / vp.width, h: Math.abs(by - ay) / vp.height, str: it.str });
+  }
+  return groupLines(boxes);
+}
+
+/** Where the page column starts inside the scroll area's content (it is centred when narrower). */
+function columnOrigin(el: HTMLElement, pages: HTMLElement) {
+  const a = el.getBoundingClientRect();
+  const b = pages.getBoundingClientRect();
+  return { x: b.left - a.left + el.scrollLeft, y: b.top - a.top + el.scrollTop };
+}
+
+let markSeq = 0;
+const newId = () => `${Date.now().toString(36)}-${(markSeq++).toString(36)}`;
+
+/** The note editor: a new note at a point, or an existing mark (its note text, colour, delete). */
+type Editing = { kind: 'mark'; id: string } | { kind: 'new-note'; page: number; x: number; y: number };
+
 export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, title }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
-  const [zoom, setZoom] = useState(() => Number(localStorage.getItem('readZoom')) || 1);
+  const [zoom, setZoom] = useState(() => clampZoom(Number(localStorage.getItem('readZoom')) || 1));
   const [page, setPage] = useState(0);
   const [chSpots, setChSpots] = useState<Spot[]>([]);
   /** Where the reader is: page index + fraction into it. Kept across resizes and zoom changes. */
   const anchor = useRef<{ page: number; frac: number } | null>(null);
   const placed = useRef(false);
+
+  // notes: bookmarks + marks, saved on the device for this PDF (name + size)
+  const [notesId, setNotesId] = useState<string | null>(null);
+  const [notes, setNotes] = useState<PdfNotes>(emptyNotes);
+  const [tool, setTool] = useState<Tool>(null);
+  const [tools, setTools] = useState(false);
+  const [color, setColor] = useState<string>(() => localStorage.getItem('readColor') || COLORS[0]);
+  const [listOpen, setListOpen] = useState(false);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const undo = useRef<string[]>([]);
+  const linesCache = useRef(new Map<number, Promise<Line[]>>());
 
   // ---------- load ----------
   useEffect(() => {
@@ -138,10 +206,20 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
     setDoc(null);
     setSizes([]);
     setError(null);
+    setNotesId(null);
+    setNotes(emptyNotes());
+    linesCache.current = new Map();
+    undo.current = [];
     placed.current = false;
     (async () => {
       const [lib, file] = await Promise.all([loadPdfJs(), getPdf()]);
       if (cancelled) return;
+      const key = notesKey(file);
+      void loadNotes(key).then((n) => {
+        if (cancelled) return;
+        setNotes(n);
+        setNotesId(key);
+      });
       // pdf.js 6 never compiles code from a PDF (no font eval) and doesn't run PDF JavaScript here
       const loading = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
       task = loading;
@@ -163,6 +241,31 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
       void task?.destroy(); // also stops the worker
     };
   }, [getPdf]);
+
+  /** Changes the notes and saves them (IndexedDB, right away: a note is small and typed rarely). */
+  const updateNotes = useCallback(
+    (fn: (n: PdfNotes) => PdfNotes) => {
+      setNotes((n) => {
+        const next = fn(n);
+        if (notesId) void saveNotes(notesId, next).catch(() => undefined);
+        return next;
+      });
+    },
+    [notesId],
+  );
+
+  const getLines = useCallback(
+    (i: number) => {
+      if (!doc) return Promise.resolve([] as Line[]);
+      let p = linesCache.current.get(i);
+      if (!p) {
+        p = pageLines(doc, i).catch(() => [] as Line[]);
+        linesCache.current.set(i, p);
+      }
+      return p;
+    },
+    [doc],
+  );
 
   const titlesKey = chapterTitles.join('\u0000');
   useEffect(() => {
@@ -193,7 +296,7 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
   }, [width]);
 
   // floor + 1 px spare: a sub-pixel overflow would show a horizontal scrollbar at 100 %.
-  const pageW = Math.max(100, Math.floor((width - 2 * PAD - 1) * zoom));
+  const pageW = Math.max(60, Math.floor((width - 2 * PAD - 1) * zoom));
   const layout = useMemo(() => {
     let y = PAD;
     return sizes.map((s) => {
@@ -229,6 +332,12 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
     [layout],
   );
 
+  /** After a pinch / wheel zoom: keep the point under the fingers where it was (set in commitZoom). */
+  /** The spot is kept as page index + position inside that page (fractions): margins and gaps don't scale. */
+  const zoomFocus = useRef<{ page: number; fx: number; fy: number; mx: number; my: number } | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+
   // First placement: the current chapter's page, else where this file was last read, else the top.
   // Afterwards: keep the same spot in view when the width or the zoom changes.
   useLayoutEffect(() => {
@@ -244,6 +353,17 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
       } catch {
         /* ignore */
       }
+      return;
+    }
+    const f = zoomFocus.current;
+    const el = scrollRef.current;
+    const pages = pagesRef.current;
+    if (f && el && pages) {
+      zoomFocus.current = null;
+      const o = columnOrigin(el, pages);
+      const l = layout[Math.min(f.page, layout.length - 1)];
+      el.scrollLeft = o.x + PAD + f.fx * pageW - f.mx;
+      el.scrollTop = o.y + l.top + f.fy * l.h - f.my;
       return;
     }
     if (anchor.current) scrollToPage(Math.min(anchor.current.page, layout.length - 1), anchor.current.frac);
@@ -272,18 +392,168 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
     }, 400);
   };
 
-  const changeZoom = (dir: 1 | -1) => {
-    const i = ZOOMS.findIndex((z) => z >= zoom - 0.001);
-    const z = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (i < 0 ? 0 : i) + dir))];
+  // ---------- zoom ----------
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+
+  /** Sets the zoom so that the point (mx, my) of the scroll view keeps showing the same spot. */
+  const commitZoom = useCallback((target: number, mx?: number, my?: number, q?: { x: number; y: number }) => {
+    const el = scrollRef.current;
+    const pages = pagesRef.current;
+    const z0 = zoomRef.current;
+    const z = clampZoom(target);
+    if (!el || !pages || Math.abs(z - z0) < 0.001) return;
+    const cx = mx ?? el.clientWidth / 2;
+    const cy = my ?? el.clientHeight / 3;
+    // the spot under the point, in the page column's own coordinates (before the change)
+    const o = columnOrigin(el, pages);
+    const qx = q?.x ?? el.scrollLeft + cx - o.x;
+    const qy = q?.y ?? el.scrollTop + cy - o.y;
+    const lay = layoutRef.current;
+    if (lay.length) {
+      let p = 0;
+      while (p + 1 < lay.length && lay[p + 1].top <= qy) p++;
+      const w0 = pages.offsetWidth - 2 * PAD;
+      zoomFocus.current = { page: p, fx: (qx - PAD) / w0, fy: (qy - lay[p].top) / lay[p].h, mx: cx, my: cy };
+    }
     setZoom(z);
     localStorage.setItem('readZoom', String(z));
+  }, []);
+
+  const stepZoom = (dir: 1 | -1) => commitZoom(Math.round(zoomRef.current * (dir > 0 ? 1.25 : 0.8) * 100) / 100);
+
+  // Pinch (touch) and Ctrl + wheel (PC, trackpad pinch): preview with a transform, lay out on release.
+  useEffect(() => {
+    const el = scrollRef.current;
+    const pages = pagesRef.current;
+    if (!el || !pages) return;
+    let pinch: { d0: number; qx: number; qy: number; m0x: number; m0y: number; s: number; mx: number; my: number } | null = null;
+    const local = (x: number, y: number) => {
+      const r = el.getBoundingClientRect();
+      return { x: x - r.left, y: y - r.top };
+    };
+    const show = (s: number, qx: number, qy: number, dx: number, dy: number) => {
+      pages.style.transformOrigin = `${qx}px ${qy}px`;
+      pages.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
+    };
+    const clear = () => {
+      pages.style.transform = '';
+      pages.style.transformOrigin = '';
+    };
+    const two = (t: TouchList) => {
+      const a = local(t[0].clientX, t[0].clientY);
+      const b = local(t[1].clientX, t[1].clientY);
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      const { d, mx, my } = two(e.touches);
+      const o = columnOrigin(el, pages);
+      pinch = { d0: d, qx: el.scrollLeft + mx - o.x, qy: el.scrollTop + my - o.y, m0x: mx, m0y: my, s: 1, mx, my };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault(); // no page zoom, no native two-finger scroll while pinching
+      const { d, mx, my } = two(e.touches);
+      const z0 = zoomRef.current;
+      pinch.s = clampZoom(z0 * (d / pinch.d0)) / z0;
+      pinch.mx = mx;
+      pinch.my = my;
+      show(pinch.s, pinch.qx, pinch.qy, mx - pinch.m0x, my - pinch.m0y);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!pinch || e.touches.length >= 2) return;
+      const p = pinch;
+      pinch = null;
+      clear();
+      if (Math.abs(p.s - 1) > 0.01) commitZoom(zoomRef.current * p.s, p.mx, p.my, { x: p.qx, y: p.qy });
+      else {
+        // just a two-finger pan
+        el.scrollLeft -= p.mx - p.m0x;
+        el.scrollTop -= p.my - p.m0y;
+      }
+    };
+    let wheel: { s: number; qx: number; qy: number; mx: number; my: number; t: number } | null = null;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const { x: mx, y: my } = local(e.clientX, e.clientY);
+      if (!wheel) {
+        const o = columnOrigin(el, pages);
+        wheel = { s: 1, qx: el.scrollLeft + mx - o.x, qy: el.scrollTop + my - o.y, mx, my, t: 0 };
+      }
+      const z0 = zoomRef.current;
+      wheel.s = clampZoom(z0 * wheel.s * Math.exp(-e.deltaY * 0.01)) / z0;
+      show(wheel.s, wheel.qx, wheel.qy, mx - wheel.mx, my - wheel.my);
+      window.clearTimeout(wheel.t);
+      wheel.t = window.setTimeout(() => {
+        const w = wheel!;
+        wheel = null;
+        clear();
+        commitZoom(zoomRef.current * w.s, mx, my, { x: w.qx, y: w.qy });
+      }, 180);
+    };
+    const noGesture = (e: Event) => e.preventDefault(); // iOS: no page zoom on the panel
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('gesturestart', noGesture);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('gesturestart', noGesture);
+      if (wheel) window.clearTimeout(wheel.t);
+      clear();
+    };
+    // the page column exists once the document is shown
+  }, [commitZoom, error, doc]);
+
+  // ---------- notes ----------
+  const addMark = useCallback(
+    (m: Omit<Mark, 'id' | 'at' | 'color'>) => {
+      const mark: Mark = { ...m, id: newId(), at: Date.now(), color };
+      undo.current.push(mark.id);
+      updateNotes((n) => ({ ...n, marks: [...n.marks, mark] }));
+      return mark;
+    },
+    [color, updateNotes],
+  );
+  const onCreate = useCallback(
+    (m: Omit<Mark, 'id' | 'at' | 'color'>) => {
+      if (m.kind === 'note') setEditing({ kind: 'new-note', page: m.page, x: m.rects[0][0], y: m.rects[0][1] });
+      else addMark(m);
+    },
+    [addMark],
+  );
+  const onOpenMark = useCallback((id: string) => setEditing({ kind: 'mark', id }), []);
+  const removeMark = (id: string) => updateNotes((n) => ({ ...n, marks: n.marks.filter((m) => m.id !== id) }));
+  const undoLast = () => {
+    const id = undo.current.pop();
+    if (id) removeMark(id);
   };
+  const pickColor = (c: string) => {
+    setColor(c);
+    localStorage.setItem('readColor', c);
+  };
+  const marksByPage = useMemo(() => {
+    const m = new Map<number, Mark[]>();
+    for (const k of notes.marks) m.set(k.page, [...(m.get(k.page) ?? []), k]);
+    return m;
+  }, [notes.marks]);
+  const bookmarked = useMemo(() => new Set(notes.bookmarks.map((b) => b.page)), [notes.bookmarks]);
+  const isMarked = bookmarked.has(page);
 
   const curCh = chSpots[chapterIdx];
+  const pct = `${Math.round(zoom * 100)} %`;
 
   return (
     <aside
-      className="reader"
+      className={`reader${tool ? ' drawing' : ''}`}
       aria-label="Read along"
       // Keep pointer and key events away from the player (tap = play/pause, arrows = seek/volume).
       onPointerDown={(e) => e.stopPropagation()}
@@ -308,16 +578,46 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
             Current chapter
           </button>
         )}
-        <button className="icon-btn" onClick={() => changeZoom(-1)} disabled={zoom <= ZOOMS[0]} aria-label="Smaller text" title="Smaller">
-          −
+        <button
+          className={`icon-btn${isMarked ? ' on' : ''}`}
+          onClick={() => updateNotes((n) => toggleBookmark(n, page))}
+          disabled={!sizes.length}
+          aria-pressed={isMarked}
+          aria-label={isMarked ? `Remove the bookmark on page ${page + 1}` : `Bookmark page ${page + 1}`}
+          title={isMarked ? 'Remove bookmark' : 'Bookmark this page'}
+        >
+          <Icon name={isMarked ? 'bookmark' : 'bookmarkAdd'} />
         </button>
         <button
-          className="icon-btn"
-          onClick={() => changeZoom(1)}
-          disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
-          aria-label="Larger text"
-          title="Larger"
+          className={`icon-btn${listOpen ? ' on' : ''}`}
+          onClick={() => setListOpen((o) => !o)}
+          disabled={!sizes.length}
+          aria-expanded={listOpen}
+          aria-label="Bookmarks and notes"
+          title="Bookmarks and notes"
         >
+          <Icon name="chapters" />
+        </button>
+        <button
+          className={`icon-btn${tools ? ' on' : ''}`}
+          onClick={() => {
+            setTools((t) => !t);
+            setTool(null);
+          }}
+          disabled={!sizes.length}
+          aria-expanded={tools}
+          aria-label="Highlight, underline and notes"
+          title="Highlight, underline, notes"
+        >
+          <Icon name="practice" />
+        </button>
+        <button className="icon-btn" onClick={() => stepZoom(-1)} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" title="Zoom out (or pinch)">
+          −
+        </button>
+        <button className="reader-zoom muted small" onClick={() => commitZoom(1)} title="Back to page width" aria-label={`Zoom ${pct}, back to page width`}>
+          {pct}
+        </button>
+        <button className="icon-btn" onClick={() => stepZoom(1)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" title="Zoom in (or pinch)">
           +
         </button>
         {!title && (
@@ -326,19 +626,101 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
           </button>
         )}
       </header>
-      <div className="reader-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={0} style={{ overflowX: zoom > 1 ? 'auto' : 'hidden' }}>
+      {tools && (
+        <div className="reader-tools" role="toolbar" aria-label="Annotation tools">
+          {(
+            [
+              ['highlight', 'highlight', 'Highlight'],
+              ['underline', 'underline', 'Underline'],
+              ['note', 'note', 'Note'],
+            ] as const
+          ).map(([k, icon, label]) => (
+            <button key={k} className={`tool-btn${tool === k ? ' on' : ''}`} onClick={() => setTool((t) => (t === k ? null : k))} aria-pressed={tool === k}>
+              <Icon name={icon} size={18} />
+              <span>{label}</span>
+            </button>
+          ))}
+          <span className="tool-colors">
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch${c === color ? ' on' : ''}`}
+                style={{ background: c }}
+                onClick={() => pickColor(c)}
+                aria-label={`Colour ${COLORS.indexOf(c) + 1}`}
+                aria-pressed={c === color}
+              />
+            ))}
+          </span>
+          <button className="tool-btn" onClick={undoLast} disabled={!undo.current.length} title="Undo the last mark">
+            Undo
+          </button>
+          <span className="tool-hint muted small">
+            {tool === 'note' ? 'Tap where the note goes.' : tool ? 'Drag over the text. Two fingers scroll and zoom.' : 'Pick a tool. Tap a mark to edit it.'}
+          </span>
+        </div>
+      )}
+      <div
+        className="reader-scroll"
+        ref={scrollRef}
+        onScroll={onScroll}
+        tabIndex={0}
+        style={{ overflowX: pageW + 2 * PAD > width ? 'auto' : 'hidden' }}
+      >
         {error ? (
           <p className="reader-msg">{error}</p>
         ) : (
-          <div className="reader-pages" style={{ height: totalH, width: pageW + 2 * PAD }}>
+          <div className="reader-pages" ref={pagesRef} style={{ height: totalH, width: pageW + 2 * PAD }}>
             {doc &&
               width > 0 &&
               layout.map((l, i) => (
-                <PdfPage key={i} doc={doc} index={i} top={l.top} width={pageW} height={l.h} root={scrollRef} />
+                <PdfPage
+                  key={i}
+                  doc={doc}
+                  index={i}
+                  top={l.top}
+                  width={pageW}
+                  height={l.h}
+                  root={scrollRef}
+                  marks={marksByPage.get(i)}
+                  bookmarked={bookmarked.has(i)}
+                  tool={tool}
+                  color={color}
+                  getLines={getLines}
+                  onCreate={onCreate}
+                  onOpen={onOpenMark}
+                />
               ))}
           </div>
         )}
       </div>
+      {listOpen && (
+        <NotesList
+          notes={notes}
+          onGo={(p, y) => {
+            setListOpen(false);
+            scrollToPage(p, Math.max(0, y - 0.08), true);
+          }}
+          onClose={() => setListOpen(false)}
+        />
+      )}
+      {editing && (
+        <NoteEditor
+          editing={editing}
+          notes={notes}
+          onSaveNew={(text) => {
+            if (editing.kind === 'new-note' && text.trim())
+              addMark({ page: editing.page, kind: 'note', rects: [[editing.x, editing.y, 0, 0]], text: text.trim() });
+            setEditing(null);
+          }}
+          onUpdate={(id, patch) => updateNotes((n) => ({ ...n, marks: n.marks.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))}
+          onDelete={(id) => {
+            removeMark(id);
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </aside>
   );
 }
@@ -351,6 +733,13 @@ function PdfPage({
   width,
   height,
   root,
+  marks,
+  bookmarked,
+  tool,
+  color,
+  getLines,
+  onCreate,
+  onOpen,
 }: {
   doc: PDFDocumentProxy;
   index: number;
@@ -358,10 +747,19 @@ function PdfPage({
   width: number;
   height: number;
   root: React.RefObject<HTMLDivElement | null>;
+  marks?: Mark[];
+  bookmarked: boolean;
+  tool: Tool;
+  color: string;
+  getLines: (i: number) => Promise<Line[]>;
+  onCreate: (m: Omit<Mark, 'id' | 'at' | 'color'>) => void;
+  onOpen: (id: string) => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(false);
+  const [draft, setDraft] = useState<{ rects: [number, number, number, number][] } | null>(null);
+  const drag = useRef<{ id: number; a: { x: number; y: number }; lines: Line[] | null; seq: number } | null>(null);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -384,7 +782,7 @@ function PdfPage({
       const base = page.getViewport({ scale: 1 });
       // Sharp on high-DPI screens, but stay under iOS's canvas size limit (~16 M pixels; keep it well below).
       let scale = (width / base.width) * Math.min(window.devicePixelRatio || 1, 3);
-      const maxPx = 6e6;
+      const maxPx = 8e6;
       if (base.width * base.height * scale * scale > maxPx) scale = Math.sqrt(maxPx / (base.width * base.height));
       const vp = page.getViewport({ scale });
       canvas.width = Math.floor(vp.width);
@@ -406,9 +804,248 @@ function PdfPage({
     }
   }, [near]);
 
+  const at = (e: React.PointerEvent) => {
+    const r = boxRef.current!.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (!tool || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (tool === 'note') {
+      e.preventDefault(); // don't move the focus to the page: the note editor takes it
+      const p = at(e);
+      onCreate({ page: index, kind: 'note', rects: [[p.x, p.y, 0, 0]] });
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const d = { id: e.pointerId, a: at(e), lines: null as Line[] | null, seq: 0 };
+    drag.current = d;
+    void getLines(index).then((l) => {
+      if (drag.current === d) d.lines = l;
+    });
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    setDraft({ rects: selectionRects(d.lines ?? [], d.a, at(e)).rects });
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    setDraft(null);
+    if (tool !== 'highlight' && tool !== 'underline') return;
+    const b = at(e);
+    void getLines(index).then((lines) => {
+      const { rects, quote } = selectionRects(lines, d.a, b);
+      if (rects.length) onCreate({ page: index, kind: tool, rects, quote: quote || undefined });
+    });
+  };
+  const onCancel = () => {
+    drag.current = null;
+    setDraft(null);
+  };
+
+  const ar = height / width; // the overlay's viewBox is 1 wide and `ar` high, so lines keep their thickness
   return (
     <div ref={boxRef} className="reader-page-box" style={{ top, width, height }} aria-label={`Page ${index + 1}`}>
       <canvas ref={canvasRef} />
+      <svg
+        className={`page-marks${tool ? ' active' : ''}`}
+        viewBox={`0 0 1 ${ar}`}
+        preserveAspectRatio="none"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onCancel}
+      >
+        {marks?.map((m) =>
+          m.kind === 'note' ? null : (
+            <g
+              key={m.id}
+              className="mark"
+              onClick={(e) => {
+                if (tool) return;
+                e.stopPropagation();
+                onOpen(m.id);
+              }}
+            >
+              {m.rects.map(([x, y, w, h], j) =>
+                m.kind === 'highlight' ? (
+                  <rect key={j} x={x} y={y * ar} width={w} height={h * ar} fill={m.color} className="hl" />
+                ) : (
+                  <g key={j}>
+                    <rect x={x} y={y * ar} width={w} height={h * ar} fill="transparent" />
+                    <rect x={x} y={(y + h) * ar - 0.004} width={w} height={0.004} fill={m.color} className="ul" />
+                  </g>
+                ),
+              )}
+              {m.text && <circle cx={m.rects[0][0] + m.rects[0][2]} cy={m.rects[0][1] * ar} r={0.008} fill="#e0581c" />}
+            </g>
+          ),
+        )}
+        {draft?.rects.map(([x, y, w, h], j) =>
+          tool === 'underline' ? (
+            <rect key={j} x={x} y={(y + h) * ar - 0.004} width={w} height={0.004} fill={color} />
+          ) : (
+            <rect key={j} x={x} y={y * ar} width={w} height={h * ar} fill={color} className="hl" />
+          ),
+        )}
+      </svg>
+      {marks
+        ?.filter((m) => m.kind === 'note')
+        .map((m) => (
+          <button
+            key={m.id}
+            className="note-pin"
+            style={{ left: `${m.rects[0][0] * 100}%`, top: `${m.rects[0][1] * 100}%`, background: m.color }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(m.id);
+            }}
+            aria-label={`Note: ${m.text ?? ''}`}
+            title={m.text}
+          >
+            <Icon name="note" size={14} />
+          </button>
+        ))}
+      {bookmarked && (
+        <span className="page-ribbon" aria-label="Bookmarked">
+          <Icon name="bookmark" size={22} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Bookmarks and notes of this PDF, by page; tap one to go there. */
+function NotesList({ notes, onGo, onClose }: { notes: PdfNotes; onGo: (page: number, y: number) => void; onClose: () => void }) {
+  const marks = [...notes.marks].sort((a, b) => a.page - b.page || a.rects[0][1] - b.rects[0][1]);
+  const kindLabel = { highlight: 'Highlight', underline: 'Underline', note: 'Note' } as const;
+  return (
+    <div className="reader-list" role="dialog" aria-label="Bookmarks and notes">
+      <div className="reader-list-head">
+        <strong>Bookmarks and notes</strong>
+        <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="reader-list-body">
+        <h4>Bookmarks</h4>
+        {notes.bookmarks.length ? (
+          <ul>
+            {notes.bookmarks.map((b) => (
+              <li key={b.page}>
+                <button onClick={() => onGo(b.page, 0.08)}>
+                  <Icon name="bookmark" size={16} /> Page {b.page + 1}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">None yet: the ribbon button marks the page you're reading.</p>
+        )}
+        <h4>Highlights and notes</h4>
+        {marks.length ? (
+          <ul>
+            {marks.map((m) => (
+              <li key={m.id}>
+                <button onClick={() => onGo(m.page, m.rects[0][1])}>
+                  <span className="swatch small" style={{ background: m.color }} />
+                  <span className="list-text">
+                    <span className="muted small">
+                      p. {m.page + 1} · {kindLabel[m.kind]}
+                    </span>
+                    {m.quote && <span className="list-quote">“{m.quote.length > 140 ? `${m.quote.slice(0, 140)}…` : m.quote}”</span>}
+                    {m.text && <span>{m.text}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">None yet: the pen button has highlight, underline and notes.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Writes a new note, or edits a mark: its note text, its colour, or deletes it. */
+function NoteEditor({
+  editing,
+  notes,
+  onSaveNew,
+  onUpdate,
+  onDelete,
+  onClose,
+}: {
+  editing: Editing;
+  notes: PdfNotes;
+  onSaveNew: (text: string) => void;
+  onUpdate: (id: string, patch: Partial<Mark>) => void;
+  onDelete: (id: string) => void;
+  onClose: () => void;
+}) {
+  const mark = editing.kind === 'mark' ? notes.marks.find((m) => m.id === editing.id) : undefined;
+  const [text, setText] = useState(mark?.text ?? '');
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    // after the tap that opened it has finished (its focus change would win otherwise)
+    const t = window.setTimeout(() => ref.current?.focus(), 30);
+    return () => window.clearTimeout(t);
+  }, []);
+  if (editing.kind === 'mark' && !mark) return null;
+  const save = () => {
+    if (mark) {
+      onUpdate(mark.id, { text: text.trim() || undefined });
+      onClose();
+    } else onSaveNew(text);
+  };
+  return (
+    <div className="note-editor" role="dialog" aria-label={mark ? 'Edit mark' : 'New note'}>
+      <div className="note-editor-card">
+        <strong>{mark ? (mark.kind === 'note' ? 'Note' : mark.kind === 'highlight' ? 'Highlight' : 'Underline') : 'New note'}</strong>
+        {mark?.quote && <p className="list-quote small">“{mark.quote}”</p>}
+        <textarea
+          ref={ref}
+          value={text}
+          rows={4}
+          placeholder="Write a note…"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onClose();
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save();
+          }}
+        />
+        {mark && (
+          <div className="tool-colors">
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch${c === mark.color ? ' on' : ''}`}
+                style={{ background: c }}
+                onClick={() => onUpdate(mark.id, { color: c })}
+                aria-label={`Colour ${COLORS.indexOf(c) + 1}`}
+                aria-pressed={c === mark.color}
+              />
+            ))}
+          </div>
+        )}
+        <div className="note-editor-actions">
+          {mark && (
+            <button className="btn danger" onClick={() => onDelete(mark.id)}>
+              Delete
+            </button>
+          )}
+          <span className="spacer" />
+          <button className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" onClick={save}>
+            Save
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

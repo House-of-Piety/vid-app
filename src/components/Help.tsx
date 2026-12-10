@@ -46,6 +46,13 @@ export function Help({ onClose }: { onClose: () => void }) {
             media's name) works too. Tap the Text row of a pack to read the PDF on its own.
           </li>
           <li>
+            <b>In any PDF:</b> pinch with two fingers to zoom (Ctrl + wheel on PC; tap the % to go back to page width). The ribbon button
+            bookmarks the page; the list button shows your bookmarks and notes and jumps to them. The pen button opens Highlight,
+            Underline and Note with four colours: drag over the text (it snaps to the lines) or tap where a note goes; two fingers still
+            scroll and zoom. Tap a mark to add a note to it, change its colour or delete it. All of it stays on this device, for that PDF
+            (by name and size), beside the player and on its own.
+          </li>
+          <li>
             <b>Practice:</b> a <code>.html</code> practice page in a pack opens inside the app, walled off from the rest of it. Its progress is
             kept on this device.
           </li>

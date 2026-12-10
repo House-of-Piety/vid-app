@@ -1157,6 +1157,249 @@ kbd {
   padding: 16px;
   color: var(--fg);
 }
+.reader {
+  position: relative;
+}
+.reader-bar {
+  flex-wrap: wrap;
+}
+.reader-bar .icon-btn {
+  min-width: 36px;
+}
+.reader-zoom {
+  min-width: 48px;
+  min-height: 34px;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius);
+}
+.reader-zoom:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+/* pinch preview: the transform is set on .reader-pages while the fingers move */
+.reader-pages {
+  will-change: transform;
+}
+/* annotation tools row */
+.reader-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 4px calc(8px + var(--safe-r)) 4px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--fg);
+}
+.tool-btn svg {
+  fill: currentColor;
+}
+.tool-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.tool-btn.on {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+.tool-btn:disabled {
+  opacity: 0.45;
+}
+.tool-colors {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0 4px;
+}
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  flex: none;
+}
+.swatch.on {
+  border-color: var(--fg);
+}
+.swatch.small {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  margin-top: 4px;
+}
+.tool-hint {
+  flex-basis: 100%;
+  padding: 0 4px 2px;
+}
+/* marks drawn over each page; only catch the pointer when a tool is picked (else the page scrolls) */
+.page-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.page-marks .mark {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.page-marks.active {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.page-marks.active .mark {
+  pointer-events: none;
+}
+.page-marks .hl {
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+}
+.note-pin {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 6px 6px 6px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #222;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.note-pin svg {
+  fill: currentColor;
+}
+.reader.drawing .note-pin {
+  pointer-events: none;
+}
+.page-ribbon {
+  position: absolute;
+  top: -3px;
+  right: 10px;
+  color: var(--danger);
+  pointer-events: none;
+}
+.page-ribbon svg {
+  fill: currentColor;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+/* bookmarks and notes list, over the pages */
+.reader-list {
+  position: absolute;
+  z-index: 5;
+  top: 44px;
+  right: 6px;
+  width: min(360px, calc(100% - 12px));
+  max-height: calc(100% - 56px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.reader-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 2px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.reader-list-body {
+  overflow: auto;
+  padding: 4px 12px 12px;
+}
+.reader-list h4 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-2);
+}
+.reader-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reader-list li button {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  padding: 6px;
+  border-radius: var(--radius);
+  color: var(--fg);
+}
+.reader-list li button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.reader-list li button svg {
+  fill: var(--danger);
+  flex: none;
+}
+.list-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.list-quote {
+  font-style: italic;
+  color: var(--fg-2);
+}
+/* note editor */
+.note-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.note-editor-card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.note-editor-card .list-quote {
+  margin: 0;
+  max-height: 6em;
+  overflow: auto;
+}
+.note-editor textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+  padding: 8px;
+  font: inherit;
+  font-size: 16px; /* 16 px: iOS doesn't zoom the page when the field gets focus */
+  color: var(--fg);
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.note-editor-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 /* Portrait / narrow window: the text goes below the player and the divider is a horizontal bar. */
 @media (max-aspect-ratio: 1/1) {
   .player.reading {
