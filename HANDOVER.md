@@ -20,6 +20,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-11 — Ajustes tab (Shorts packs, priority, round size, quiz frequency; checkpoint question delay + wait for the end of the sentence); quizmake places checkpoints after the explanation.
 - 2026-12-11 — Whole app in Castellano (Spain, «tú», decimal comma); `lang="es"`; rule recorded in CLAUDE.md (`a62c0c4`).
 - 2026-12-11 — Bottom tab bar, new Home (sub-tabs, type filter, sort by time spent), Search over kept + online packs, On device tab, Shorts feed (`b2dfeda`; `lib/shorts.ts`, `lib/packTime.ts`, `Shorts.tsx`, `TabBar.tsx`, `tests/shorts.test.ts`).
 - 2026-12-10 — Durations on media rows; Video / Audio totals per pack and for everything kept (`714ef42`).
@@ -49,6 +50,9 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
+- [ ] Try Ajustes on the iPhone: leave packs out of Shorts, priorities, and whether checkpoint questions now come after the explanation (default 20 s + end of sentence); adjust the delay if not (User).
+- [ ] Update User's installed quizmake skill from `skills/quizmake/` (checkpoints after the explanation).
+- [x] Settings tab: Shorts packs / priority / round size / quiz frequency, checkpoint delay (2026-12-11).
 - [ ] Try Shorts, the new Home and Search on the iPhone; report what feels wrong (User).
 - [ ] Exam simulator: User will describe it; design and build in Castellano.
 - [ ] Shorts phase B: `shorts.json` from Kokoromake (curated clips, titles, images, timeline facts) when User wants it.

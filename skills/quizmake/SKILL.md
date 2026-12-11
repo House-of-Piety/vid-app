@@ -43,7 +43,7 @@ Ids: `c<chapter>-<fc|mc|tf|calc>-<n>` (calc may use a name: `c1-calc-stress`). K
 
 1. Parse `<name>.chapters.vtt`: cue n → `{ index: n, title, start }` → the file's `chapters` array. Each item's `chapter` = the index whose time range holds its source.
 2. Parse `<name>.captions.vtt` (cues = start, end, text; strip `<i>` tags). For each item find the cue run where the fact/formula is said (match key terms; the script paragraph order helps). `source = { start: first cue start, end: last cue end }`, rounded to 0.1 s.
-3. `checkpoint` = `source.end + 1` for checkpoint-worthy items (choice, calc, important flashcards), not more than one per ~60 s of audio; leave it out on the rest (they then only appear in Study and End-of-chapter).
+3. `checkpoint` = 1 s after the end of the **explanation**, not after the sentence that first names the point: if the following sentences go on explaining it (definition, example, the answer to the question), `checkpoint` = the end of the last of those cues + 1 (still inside the chapter). `source` stays where the fact is said. The app adds the user's delay from Ajustes on top (default 20 s, then the end of the sentence). Checkpoint-worthy items (choice, calc, important flashcards), not more than one per ~60 s of audio; leave it out on the rest (they then only appear in Study and End-of-chapter).
 4. `media = { name, duration }` from the media file; `defaults = { playback, mustAnswer }` from the answers.
 
 ## 5. Validate before saving

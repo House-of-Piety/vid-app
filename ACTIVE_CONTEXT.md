@@ -2,6 +2,7 @@
 
 ## What's live
 
+- **2026-12-11 (later)** — Ajustes tab (fifth tab): choose which kept packs go into Shorts and their priority, shorts per round, quiz card frequency; checkpoint questions asked 20 s later by default and at the end of the sentence (configurable). Pushed to main (deploys).
 - **Live now: `a62c0c4` (2026-12-11)** — the app is in Castellano, with the bottom tab bar (Inicio · Shorts · Buscar · En este dispositivo) and the Shorts feed. Deploy run finished successfully; the live page serves `lang="es"`.
 - https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `11103b2` or later — every push deploys). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
 - `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03). Study zips deployed at `6f24348`; background play for video (PiP + audio hand-off) deployed at `809f516` for User's iPhone test. From 2026-12-03 every `git push` also deploys (origin has a second push URL for vid-app; see CLAUDE.md).
