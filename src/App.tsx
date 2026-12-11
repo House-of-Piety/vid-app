@@ -9,6 +9,7 @@ import { VRSettingsScreen } from './components/VRSettingsScreen';
 import { Study } from './components/Study';
 import { Shorts } from './components/Shorts';
 import { TabBar, type Tab } from './components/TabBar';
+import { Settings } from './components/Settings';
 import type { Quiz } from './lib/quiz/types';
 
 type Screen =
@@ -25,7 +26,7 @@ export function App() {
   const [dragging, setDragging] = useState(false);
   const [tab, setTabState] = useState<Tab>(() => {
     const t = localStorage.getItem('tab') as Tab | null;
-    return t === 'search' || t === 'device' ? t : 'home'; // Shorts never opens by itself
+    return t === 'search' || t === 'device' || t === 'settings' ? t : 'home'; // Shorts never opens by itself
   });
   const [shortsOn, setShortsOn] = useState(false);
   const setTab = useCallback((t: Tab) => {
@@ -91,10 +92,10 @@ export function App() {
   return (
     <>
       {/* Home stays mounted so opened files and the scanned library survive visits to other screens. */}
-      <div hidden={screen.name !== 'home' || tab === 'shorts'} className="with-tabbar">
+      <div hidden={screen.name !== 'home' || tab === 'shorts' || tab === 'settings'} className="with-tabbar">
         <Home
-          tab={tab === 'shorts' ? 'home' : tab}
-          visible={screen.name === 'home' && tab !== 'shorts'}
+          tab={tab === 'shorts' || tab === 'settings' ? 'home' : tab}
+          visible={screen.name === 'home' && tab !== 'shorts' && tab !== 'settings'}
           onOpen={(item) => go({ name: 'player', item })}
           onOpenDoc={(doc) => go({ name: 'doc', doc })}
           onHelp={() => go({ name: 'help' })}
@@ -102,6 +103,13 @@ export function App() {
           onStudy={(quiz, warnings, item) => go({ name: 'study', quiz, warnings, item })}
           dropped={dropped}
           onDroppedHandled={() => setDropped(null)}
+        />
+      </div>
+      <div hidden={screen.name !== 'home' || tab !== 'settings'} className="with-tabbar">
+        <Settings
+          visible={screen.name === 'home' && tab === 'settings'}
+          onHelp={() => go({ name: 'help' })}
+          onVRSettings={() => go({ name: 'vr-settings' })}
         />
       </div>
       {shortsOn && (

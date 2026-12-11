@@ -13,6 +13,7 @@ import type { Grade, ItemProgress, QuizItem } from '../lib/quiz/types';
 import { kvGet, kvSet } from '../lib/idb';
 import { addPackTime, flushPackTime, loadPackTimes, packOfFolder } from '../lib/packTime';
 import { buildRound, makeClips, type Card, type Clip, type PackSource } from '../lib/shorts';
+import { loadShortsSettings, PRIORITY_WEIGHT } from '../lib/settings';
 import { displayTitle } from '../lib/cover';
 import { formatTime } from '../lib/chapterNav';
 import { Icon } from './Icons';
@@ -32,6 +33,14 @@ interface Source extends PackSource {
 type FeedCard = Card & { round: number; idx: number };
 
 const SEEN_KV = 'shortsSeen';
+
+/** One round with the Settings tab's choices: packs left out, priority per pack, round size, quiz frequency. */
+function roundFrom(all: Source[], seen: Record<string, number>, prog: Map<string, ItemProgress>, round: number) {
+  const st = loadShortsSettings();
+  const out = new Set(st.excluded);
+  const srcs = all.filter((s) => !out.has(s.pack)).map((s) => ({ ...s, weight: PRIORITY_WEIGHT[st.priority[s.pack] ?? 'normal'] }));
+  return buildRound(srcs, seen, prog, round, { clips: st.clips, quizEvery: st.quizEvery });
+}
 
 export function Shorts({ visible, onOpen, onHome }: Props) {
   const [sources, setSources] = useState<Source[] | null>(null);
@@ -56,6 +65,8 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
   const scrollTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Card to scroll to once it has been rendered (after "Another round"). */
   const scrollTo = useRef<number | null>(null);
+  /** The Shorts settings the feed was built with: rebuilt from round 1 when they change. */
+  const builtWith = useRef('');
 
   // ------------------------------------------------------------------ load the kept packs
   const load = useCallback(async () => {
@@ -95,15 +106,25 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
     seenRef.current = (await kvGet<Record<string, number>>(SEEN_KV).catch(() => undefined)) ?? {};
     setProgress(prog);
     setSources(out);
-    const first = buildRound(out, seenRef.current, prog, 1);
+    builtWith.current = JSON.stringify(loadShortsSettings());
+    const first = roundFrom(out, seenRef.current, prog, 1);
     setCards(first.map((c, idx) => ({ ...c, round: 1, idx })));
     setActive(0);
     feedRef.current?.scrollTo({ top: 0 });
   }, []);
 
   useEffect(() => {
-    if (visible && sources === null) void load();
-  }, [visible, sources, load]);
+    if (!visible) return;
+    if (sources === null) void load();
+    else if (builtWith.current !== JSON.stringify(loadShortsSettings())) {
+      // settings changed while away: start a fresh feed with them
+      builtWith.current = JSON.stringify(loadShortsSettings());
+      setStats({});
+      setCards(roundFrom(sources, seenRef.current, progress, 1).map((c, idx) => ({ ...c, round: 1, idx })));
+      setActive(0);
+      feedRef.current?.scrollTo({ top: 0 });
+    }
+  }, [visible, sources, load, progress]);
 
   const sourceOf = useMemo(() => {
     const m = new Map<string, Source>();
@@ -281,7 +302,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
 
   const anotherRound = (round: number) => {
     if (!sources) return;
-    const next = buildRound(sources, seenRef.current, progress, round + 1).map((c, i) => ({ ...c, round: round + 1, idx: cards.length + i }));
+    const next = roundFrom(sources, seenRef.current, progress, round + 1).map((c, i) => ({ ...c, round: round + 1, idx: cards.length + i }));
     scrollTo.current = cards.length;
     setCards((cs) => [...cs, ...next]);
   };
@@ -306,7 +327,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
         <div className="shorts-empty">
           <div>
             <p>Todavía no hay shorts.</p>
-            <p className="small">Los shorts se hacen con los packs guardados en la app que tienen subtítulos. Guarda un pack (Inicio → En línea → Guardar en la app) y vuelve.</p>
+            <p className="small">Los shorts se hacen con los packs guardados en la app que tienen subtítulos. Guarda un pack (Inicio → En línea → Guardar en la app) y vuelve, o mira en Ajustes qué packs entran en los shorts.</p>
           </div>
         </div>
       ) : (
@@ -425,7 +446,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
         }
       />
       {rect && clip && !scrolling && paused && !ended && !needTap && clipSrc?.media.kind === 'video' && (
-        <div className="short-paused" style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, position: 'absolute', inset: 'auto' }}>
+        <div className="short-paused" style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, position: 'absolute' }}>
           <Icon name="play" />
         </div>
       )}

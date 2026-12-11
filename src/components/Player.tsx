@@ -15,7 +15,8 @@ import { ReadAlong } from './ReadAlong';
 import { VRHost } from './VRHost';
 import { QuizOverlay, type QuizPrompt } from './QuizOverlay';
 import { cacheQuiz, getSettings, loadProgress, saveSettings } from '../lib/quiz/store';
-import { crossedChapterEnd, crossedCheckpoints, RECENT_MS } from '../lib/quiz/trigger';
+import { askTimes, crossedChapterEnd, crossedCheckpoints, RECENT_MS } from '../lib/quiz/trigger';
+import { loadQuizTiming, onSettingsChange } from '../lib/settings';
 import { progressKey } from '../lib/quiz/srs';
 import type { ItemProgress, PlaybackMode, Quiz, QuizItem, QuizSettings } from '../lib/quiz/types';
 import { NO_ZOOM, clampZoom, panZoom, pinchZoom, snapZoom, visiblePicture, zoomBox, type Pt, type Zoom } from '../lib/zoom';
@@ -164,6 +165,21 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const prevTimeRef = useRef(0);
   quizSettingsRef.current = quizSettings;
   promptRef.current = prompt;
+  /** Item id → second at which it is asked in Checkpoints mode (file checkpoint + the Settings delay / sentence end). */
+  const askAtRef = useRef(new Map<string, number>());
+  const [timing, setTiming] = useState(loadQuizTiming);
+  useEffect(() => onSettingsChange(() => setTiming(loadQuizTiming())), []);
+  useEffect(() => {
+    if (!quiz) return;
+    const q = quiz.quiz;
+    const chs = q.chapters.length ? q.chapters : chapters.map((c, i) => ({ index: i + 1, title: c.title, start: c.start }));
+    askAtRef.current = askTimes(q.items, {
+      ...timing,
+      cues: cues.map((c) => ({ start: c.start, end: c.end, text: cueText(c.text) })),
+      chapters: chs,
+      duration,
+    });
+  }, [quiz, cues, chapters, duration, timing]);
 
   const fileRef = useRef<File | null>(null);
   const keyRef = useRef<string | null>(null);
@@ -357,7 +373,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     };
     let items: QuizItem[] = [];
     let reason: QuizPrompt['reason'] = 'checkpoint';
-    if (mode === 'checkpoints') items = crossedCheckpoints(prev, cur, q.items).filter(fresh);
+    if (mode === 'checkpoints') items = crossedCheckpoints(prev, cur, q.items, (it) => askAtRef.current.get(it.id) ?? Infinity).filter(fresh);
     else {
       const ch = crossedChapterEnd(prev, cur, q.chapters, el.duration);
       if (ch !== null) {
@@ -1135,6 +1151,12 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                   />
                   Hay que responder (sin botón Saltar)
                 </label>
+                {quizSettings.playback === 'checkpoints' && (
+                  <p className="muted small">
+                    {timing.delay > 0 ? `Se pregunta ${timing.delay} s después de cada punto de control` : 'Se pregunta en cada punto de control'}
+                    {timing.sentenceEnd ? ', al acabar la frase' : ''}. Cámbialo en Ajustes.
+                  </p>
+                )}
               </div>
             )}
           </div>

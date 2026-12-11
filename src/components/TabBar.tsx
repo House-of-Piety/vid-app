@@ -1,5 +1,5 @@
-/** Bottom tab bar: Home · Shorts · Search (online packs) · On device. Outline icons, the current one on a pill. */
-export type Tab = 'home' | 'shorts' | 'search' | 'device';
+/** Bottom tab bar: Home · Shorts · Search (online packs) · On device · Settings. Outline icons, the current one on a pill. */
+export type Tab = 'home' | 'shorts' | 'search' | 'device' | 'settings';
 
 const TABS: { tab: Tab; label: string; icon: React.ReactNode }[] = [
   {
@@ -34,6 +34,17 @@ const TABS: { tab: Tab; label: string; icon: React.ReactNode }[] = [
       <>
         <rect x="6" y="2.5" width="12" height="19" rx="2.75" />
         <path d="M10.25 18.25h3.5" />
+      </>
+    ),
+  },
+  {
+    tab: 'settings',
+    label: 'Ajustes',
+    icon: (
+      <>
+        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+        <circle cx="15" cy="7" r="2.25" />
+        <circle cx="9" cy="17" r="2.25" />
       </>
     ),
   },

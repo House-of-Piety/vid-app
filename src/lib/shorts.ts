@@ -80,6 +80,8 @@ export interface PackSource {
   clips: Clip[];
   quizId?: string;
   items: QuizItem[];
+  /** Priority from Settings: multiplies how likely the pack is picked (default 1). */
+  weight?: number;
 }
 
 export type Card =
@@ -89,7 +91,7 @@ export type Card =
 
 export interface RoundOptions {
   clips: number;
-  /** A quiz card after this many clips. */
+  /** A quiz card after this many clips; 0 = none. */
   quizEvery: number;
   now: number;
   rng: () => number;
@@ -126,7 +128,7 @@ export function buildRound(
     if (!cands.length) return null;
     const pool = cands.length > 1 ? cands.filter((s) => s.pack !== lastPack) : cands;
     // less time spent → more likely; packs with unseen clips first
-    const w = (s: PackSource) => (s.clips.some((c) => !seen[c.key] && !used.has(c.key)) ? 3 : 1) / (1 + s.time / 1800);
+    const w = (s: PackSource) => ((s.clips.some((c) => !seen[c.key] && !used.has(c.key)) ? 3 : 1) * (s.weight ?? 1)) / (1 + s.time / 1800);
     const total = pool.reduce((t, s) => t + w(s), 0);
     let r = o.rng() * total;
     for (const s of pool) if ((r -= w(s)) <= 0) return s;
@@ -167,7 +169,7 @@ export function buildRound(
     recent.push({ pack: s.pack, clip });
     lastPack = s.pack;
     clipsAdded++;
-    if (clipsAdded % o.quizEvery === 0) {
+    if (o.quizEvery > 0 && clipsAdded % o.quizEvery === 0) {
       const q = quizFor();
       if (q) cards.push(q);
     }

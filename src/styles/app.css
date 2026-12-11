@@ -1969,3 +1969,110 @@ details.pack > summary {
   background: #000;
   border-radius: 10px;
 }
+
+/* ---------------------------------------------------------------- settings tab */
+.settings section {
+  margin: 18px 0 26px;
+}
+.settings h3 {
+  font-size: 15px;
+  margin: 18px 0 4px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+.settings-row > label {
+  flex: 0 0 auto;
+  min-width: 140px;
+}
+.settings-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.settings-value {
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.settings-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.settings-packs {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.settings-packs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+}
+.settings-packs li + li {
+  border-top: 1px solid var(--line);
+}
+.settings-packs li.off .settings-pack-name span {
+  color: var(--fg-2);
+}
+.settings-pack-name {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.settings-pack-name span {
+  overflow-wrap: anywhere;
+}
+.settings-pack-name input,
+.settings-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex: 0 0 auto;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-left: auto;
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.seg button + button {
+  border-left: 1px solid var(--line);
+}
+.seg button.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
