@@ -52,7 +52,7 @@ function roundFrom(all: Source[], seen: Record<string, number>, prog: Map<string
       }).filter((c) => !noCh.has(c.chapterTitle));
       return { ...s, clips, weight: PRIORITY_WEIGHT[st.priority[s.pack] ?? 'normal'] };
     });
-  return buildRound(srcs, seen, prog, round, { clips: st.clips, quizEvery: st.quizEvery });
+  return buildRound(srcs, seen, prog, round, { clips: st.clips, quizEvery: st.quizEvery, quizCount: st.quizCount });
 }
 
 export function Shorts({ visible, onOpen, onHome }: Props) {
@@ -392,7 +392,9 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
               const k = `${c.quizId}|${c.item.id}`;
               return (
                 <section key={key} data-idx={i} className="short quiz-short">
-                  <span className="short-tag">Repaso rápido · {s ? displayTitle(s.media.name) : ''}</span>
+                  <span className="short-tag">
+                    Repaso rápido{c.of > 1 ? ` ${c.n}/${c.of}` : ''} · {s ? displayTitle(s.media.name) : ''}
+                  </span>
                   {i === active ? (
                     <QuizCard
                       item={c.item}

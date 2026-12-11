@@ -139,6 +139,22 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
             <option value={0}>Nunca</option>
           </select>
         </div>
+        <div className="settings-row">
+          <label htmlFor="set-quiz-count">Preguntas en cada repaso</label>
+          <select
+            id="set-quiz-count"
+            className="sort-select"
+            value={shorts.quizCount}
+            disabled={shorts.quizEvery === 0}
+            onChange={(e) => setS({ ...shorts, quizCount: Number(e.target.value) })}
+          >
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <div className="settings-row">
           <label htmlFor="set-length">Duración de cada short</label>

@@ -120,13 +120,16 @@ export interface PackSource {
 
 export type Card =
   | { kind: 'clip'; pack: string; clip: Clip }
-  | { kind: 'quiz'; pack: string; quizId: string; item: QuizItem }
+  /** `n` of `of`: its place among the questions of one quiz break. */
+  | { kind: 'quiz'; pack: string; quizId: string; item: QuizItem; n: number; of: number }
   | { kind: 'end'; round: number };
 
 export interface RoundOptions {
   clips: number;
   /** A quiz card after this many clips; 0 = none. */
   quizEvery: number;
+  /** Questions asked at each quiz break (fewer if there aren't enough). */
+  quizCount: number;
   now: number;
   rng: () => number;
 }
@@ -142,7 +145,7 @@ export function buildRound(
   round: number,
   opts: Partial<RoundOptions> = {},
 ): Card[] {
-  const o: RoundOptions = { clips: 12, quizEvery: 4, now: Date.now(), rng: Math.random, ...opts };
+  const o: RoundOptions = { clips: 12, quizEvery: 4, quizCount: 1, now: Date.now(), rng: Math.random, ...opts };
   const usable = sources.filter((s) => s.clips.length);
   if (!usable.length) return [];
   const used = new Set<string>();
@@ -172,25 +175,31 @@ export function buildRound(
     const cand: { s: PackSource; it: QuizItem; score: number }[] = [];
     for (const s of usable) {
       if (!s.quizId) continue;
-      const watched = recent.filter((r) => r.pack === s.pack).map((r) => r.clip);
+      // clips of this media file: watched in this round, and watched before
+      const media = s.clips[0]?.mediaKey;
+      const watched = recent.filter((r) => r.clip.mediaKey === media).map((r) => r.clip);
+      const before = s.clips.filter((c) => seen[c.key]);
       for (const it of s.items) {
         const k = `${s.quizId}|${it.id}`;
         if (askedItems.has(k)) continue;
         const p = progress.get(k);
         const t = it.checkpoint ?? it.source.end;
-        const justWatched = watched.some((c) => t >= c.start && t <= c.end + 1);
+        const inClip = (c: Clip) => (t >= c.start && t <= c.end + 1) || (it.source.end >= c.start && it.source.end <= c.end + 1);
+        const justWatched = watched.some(inClip);
+        // about something watched in an earlier round: fills a quiz break when the clips just watched have too few questions
+        const seenBefore = !justWatched && before.some(inClip);
         const due = p && p.seen > 0 && p.due <= o.now;
         const recentlyRight = p && p.lastAnsweredAt > o.now - 12 * 3600_000 && p.lapses === 0 && p.box > 1;
         if (recentlyRight && !justWatched) continue;
-        const score = (justWatched ? 4 : 0) + (due ? 3 : 0) + (p && p.lapses > 0 ? 1 : 0) + o.rng();
-        if (justWatched || due) cand.push({ s, it, score });
+        const score = (justWatched ? 4 : 0) + (due ? 3 : 0) + (seenBefore ? 1 : 0) + (p && p.lapses > 0 ? 1 : 0) + o.rng();
+        if (justWatched || due || seenBefore) cand.push({ s, it, score });
       }
     }
     cand.sort((a, b) => b.score - a.score);
     const best = cand[0];
     if (!best) return null;
     askedItems.add(`${best.s.quizId}|${best.it.id}`);
-    return { kind: 'quiz', pack: best.s.pack, quizId: best.s.quizId!, item: best.it };
+    return { kind: 'quiz', pack: best.s.pack, quizId: best.s.quizId!, item: best.it, n: 0, of: 0 };
   };
 
   let clipsAdded = 0;
@@ -204,8 +213,13 @@ export function buildRound(
     lastPack = s.pack;
     clipsAdded++;
     if (o.quizEvery > 0 && clipsAdded % o.quizEvery === 0) {
-      const q = quizFor();
-      if (q) cards.push(q);
+      const qs: Card[] = [];
+      for (let k = 0; k < o.quizCount; k++) {
+        const q = quizFor();
+        if (!q) break;
+        qs.push(q);
+      }
+      qs.forEach((q, k) => cards.push({ ...(q as Card & { kind: 'quiz' }), n: k + 1, of: qs.length }));
     }
   }
   cards.push({ kind: 'end', round });

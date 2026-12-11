@@ -103,3 +103,30 @@ describe('title page and whole-chapter shorts', () => {
     expect(c.every((x) => x.of === 2)).toBe(true);
   });
 });
+
+describe('questions per quiz break in Shorts', () => {
+  const clips: Clip[] = Array.from({ length: 10 }, (_, i) => ({ key: `m|${i * 40}`, mediaKey: 'm', start: i * 40, end: (i + 1) * 40, chapter: 0, chapterTitle: '', n: i + 1, of: 10 }));
+  const items: QuizItem[] = Array.from({ length: 20 }, (_, i) => ({
+    id: `q${i}`,
+    type: 'flashcard',
+    chapter: 1,
+    source: { start: i * 20, end: i * 20 + 5 },
+    front: 'f',
+    back: 'b',
+  }));
+  const src: PackSource = { pack: 'A', time: 0, clips, items, quizId: 'Q' };
+
+  it('asks up to quizCount questions at each break, numbered n/of, about watched parts only', () => {
+    const cards = buildRound([src], {}, new Map(), 1, { clips: 4, quizEvery: 4, quizCount: 4 });
+    const qs = cards.filter((c) => c.kind === 'quiz');
+    expect(qs).toHaveLength(4);
+    expect(qs.map((q) => q.kind === 'quiz' && `${q.n}/${q.of}`)).toEqual(['1/4', '2/4', '3/4', '4/4']);
+    // clips 0–160 s watched: items with source.end ≤ 161
+    for (const q of qs) if (q.kind === 'quiz') expect(q.item.source.end).toBeLessThanOrEqual(161);
+    expect(new Set(qs.map((q) => q.kind === 'quiz' && q.item.id)).size).toBe(4);
+  });
+  it('fewer when there are not enough questions about what was watched', () => {
+    const cards = buildRound([src], {}, new Map(), 1, { clips: 1, quizEvery: 1, quizCount: 10 });
+    expect(cards.filter((c) => c.kind === 'quiz').length).toBe(2); // 0–40 s holds q0 (5 s) and q1 (25 s)
+  });
+});

@@ -17,6 +17,8 @@ export interface ShortsSettings {
   clips: number;
   /** A quiz card after this many clips; 0 = no quiz cards. */
   quizEvery: number;
+  /** Questions asked at each quiz break. */
+  quizCount: number;
   /** 'clips' = 30–60 s clips; 'chapter' = one whole chapter per short. */
   length: 'clips' | 'chapter';
   /** Leave out each video's title page (opening block up to the first pause). */
@@ -40,6 +42,7 @@ export const SHORTS_DEFAULTS: ShortsSettings = {
   priority: {},
   clips: 12,
   quizEvery: 4,
+  quizCount: 4,
   length: 'clips',
   skipIntro: true,
   excludedChapters: {},
