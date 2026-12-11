@@ -529,7 +529,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         `${Math.round(packBusy.p * 100)}%`
       ) : (
         <>
-          <Icon name="download" size={16} /> Zip
+          <Icon name="download" size={16} /> Guardar como zip
         </>
       )}
     </button>

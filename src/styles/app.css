@@ -2270,3 +2270,13 @@ details.pack > summary {
   align-items: center;
   gap: 4px;
 }
+/* Phones: a pack's buttons (Guardar en la app, Guardar como zip, delete) get their own row under its name. */
+@media (max-width: 560px) {
+  details.pack > summary {
+    flex-wrap: wrap;
+  }
+  details.pack > summary .pack-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
