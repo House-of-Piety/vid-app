@@ -13,7 +13,7 @@ import type { Grade, ItemProgress, QuizItem } from '../lib/quiz/types';
 import { kvGet, kvSet } from '../lib/idb';
 import { addPackTime, flushPackTime, loadPackTimes, packOfFolder } from '../lib/packTime';
 import { buildRound, makeClips, type Card, type Clip, type PackSource } from '../lib/shorts';
-import { loadShortsSettings, PRIORITY_WEIGHT } from '../lib/settings';
+import { feedKey, loadShortsSettings, onSettingsChange, PRIORITY_WEIGHT } from '../lib/settings';
 import { displayTitle } from '../lib/cover';
 import { formatTime } from '../lib/chapterNav';
 import { Icon } from './Icons';
@@ -118,7 +118,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
     seenRef.current = (await kvGet<Record<string, number>>(SEEN_KV).catch(() => undefined)) ?? {};
     setProgress(prog);
     setSources(out);
-    builtWith.current = JSON.stringify(loadShortsSettings());
+    builtWith.current = feedKey(loadShortsSettings());
     const first = roundFrom(out, seenRef.current, prog, 1);
     setCards(first.map((c, idx) => ({ ...c, round: 1, idx })));
     setActive(0);
@@ -128,9 +128,9 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
   useEffect(() => {
     if (!visible) return;
     if (sources === null) void load();
-    else if (builtWith.current !== JSON.stringify(loadShortsSettings())) {
+    else if (builtWith.current !== feedKey(loadShortsSettings())) {
       // settings changed while away: start a fresh feed with them
-      builtWith.current = JSON.stringify(loadShortsSettings());
+      builtWith.current = feedKey(loadShortsSettings());
       setStats({});
       setCards(roundFrom(sources, seenRef.current, progress, 1).map((c, idx) => ({ ...c, round: 1, idx })));
       setActive(0);
@@ -328,6 +328,31 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
     scrollTo.current = null;
   }, [cards]);
 
+  /** Where subtitles go (Ajustes). An audio short has no picture: its subtitles stay below unless they're off. */
+  const [capPlace, setCapPlace] = useState(() => loadShortsSettings().captions);
+  useEffect(() => onSettingsChange(() => setCapPlace(loadShortsSettings().captions)), []);
+  const onPicture = clipSrc?.media.kind === 'video';
+  const capBelow = capPlace === 'below' || capPlace === 'both' || (capPlace === 'video' && !onPicture);
+  const capOnVideo = onPicture && (capPlace === 'video' || capPlace === 'both');
+
+  // The app draws the subtitles itself: subtitle tracks inside the MP4 stay off (iPhone shows them on the picture otherwise).
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const off = () => {
+      for (const t of Array.from(v.textTracks)) if (t.mode !== 'disabled') t.mode = 'disabled';
+    };
+    off();
+    v.textTracks.addEventListener('addtrack', off);
+    v.textTracks.addEventListener('change', off);
+    v.addEventListener('loadedmetadata', off);
+    return () => {
+      v.textTracks.removeEventListener('addtrack', off);
+      v.textTracks.removeEventListener('change', off);
+      v.removeEventListener('loadedmetadata', off);
+    };
+  }, []);
+
   const caption = clipSrc ? clipSrc.cues.find((c) => time >= c.start && time < c.end)?.text ?? '' : '';
   const roundClips = (round: number) => cards.filter((c) => c.round === round && c.kind === 'clip').length;
 
@@ -365,7 +390,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                     {s.media.kind !== 'video' && <Icon name="audio" size={56} />}
                     {(!isActive || scrolling) && s.media.kind === 'video' && <div className="short-wait">{formatTime(c.clip.start)}</div>}
                   </div>
-                  <div className="short-caption">{isActive ? caption : ''}</div>
+                  <div className="short-caption">{isActive && capBelow ? caption : ''}</div>
                   {isActive && (needTap || (paused && !ended)) && (
                     <div className="short-hint">{needTap ? 'Toca para reproducir' : 'En pausa · toca para reproducir'}</div>
                   )}
@@ -461,6 +486,11 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
             : { visibility: 'hidden', top: 0, left: 0, width: 1, height: 1 }
         }
       />
+      {rect && clip && !scrolling && visible && capOnVideo && caption && (
+        <div className="short-video-caption" style={{ left: rect.left + 8, width: rect.width - 16, top: rect.top + rect.height * 0.94, fontSize: Math.max(13, Math.min(26, rect.height * 0.06)) }}>
+          <span>{caption}</span>
+        </div>
+      )}
       {rect && clip && !scrolling && paused && !ended && !needTap && clipSrc?.media.kind === 'video' && (
         <div className="short-paused" style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, position: 'absolute' }}>
           <Icon name="play" />

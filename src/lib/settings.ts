@@ -25,7 +25,19 @@ export interface ShortsSettings {
   skipIntro: boolean;
   /** Pack → chapter titles left out of Shorts. */
   excludedChapters: Record<string, string[]>;
+  /** Where the subtitles of a short are shown: under the video, on the picture, both, or nowhere. */
+  captions: ShortsCaptions;
 }
+
+export type ShortsCaptions = 'below' | 'video' | 'both' | 'off';
+export const CAPTIONS_LABEL: Record<ShortsCaptions, string> = {
+  below: 'Debajo del vídeo',
+  video: 'Sobre el vídeo',
+  both: 'En los dos sitios',
+  off: 'Sin subtítulos',
+};
+/** The Shorts settings that change which shorts are in the feed (the subtitle place doesn't). */
+export const feedKey = (s: ShortsSettings) => JSON.stringify({ ...s, captions: undefined });
 
 export interface QuizTiming {
   /** Seconds after the file's checkpoint before the question is asked. */
@@ -46,6 +58,7 @@ export const SHORTS_DEFAULTS: ShortsSettings = {
   length: 'clips',
   skipIntro: true,
   excludedChapters: {},
+  captions: 'below',
 };
 /** Quiz files put the checkpoint 1 s after the sentence that names a point, while the explanation goes on: wait a bit by default. */
 export const TIMING_DEFAULTS: QuizTiming = { delay: 20, sentenceEnd: true };

@@ -13,6 +13,8 @@ import {
   saveQuizTiming,
   saveShortsSettings,
   SHORTS_DEFAULTS,
+  CAPTIONS_LABEL,
+  type ShortsCaptions,
   TIMING_DEFAULTS,
   type Priority,
 } from '../lib/settings';
@@ -166,6 +168,21 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
           >
             <option value="clips">30–60 segundos</option>
             <option value="chapter">Un capítulo entero</option>
+          </select>
+        </div>
+        <div className="settings-row">
+          <label htmlFor="set-captions">Dónde se ven los subtítulos</label>
+          <select
+            id="set-captions"
+            className="sort-select"
+            value={shorts.captions}
+            onChange={(e) => setS({ ...shorts, captions: e.target.value as ShortsCaptions })}
+          >
+            {(Object.keys(CAPTIONS_LABEL) as ShortsCaptions[]).map((k) => (
+              <option key={k} value={k}>
+                {CAPTIONS_LABEL[k]}
+              </option>
+            ))}
           </select>
         </div>
         <label className="settings-check">
