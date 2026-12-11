@@ -573,13 +573,13 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
           )}
           {pack.zip && (
             <button
-              className="icon-btn"
+              className="btn small-btn zip-btn"
               disabled={!!busy}
               onClick={() => void saveZip()}
-              aria-label={`Descargar ${pack.zip.name}`}
+              aria-label={`Guardar ${pack.zip.name} en este dispositivo`}
               title={`Descargar el pack entero como un zip en este dispositivo (${formatBytes(pack.zip.size)})`}
             >
-              <Icon name="download" />
+              <Icon name="download" size={16} /> Guardar como zip
             </button>
           )}
           {!keptAll && !changed.length && (
