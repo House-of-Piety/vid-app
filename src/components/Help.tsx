@@ -96,6 +96,12 @@ export function Help({ onClose }: { onClose: () => void }) {
             mezcla las preguntas y sus respuestas; las que toca repasar y las que fallaste salen más a menudo. Las tarjetas se puntúan
             Otra vez / Difícil / Bien / Fácil, y eso decide cuándo vuelven (repetición espaciada).
           </li>
+          <li>
+            <b>Tipos de pregunta:</b> tarjetas, test (una correcta), verdadero o falso y «varias correctas». En estas últimas marca todas las
+            que creas correctas (pueden ser una, varias, todas o ninguna) y pulsa Comprobar; solo cuenta como acierto si marcas exactamente
+            las correctas. En Estudiar → «Tipos de pregunta» (o en Ajustes) eliges qué tipos salen, cuántos de cada uno en una ronda al azar
+            y si van mezclados o por tipos en el orden que quieras.
+          </li>
           <li>El progreso se guarda solo en este dispositivo; no se comparte entre dispositivos ni personas.</li>
         </ul>
       </section>

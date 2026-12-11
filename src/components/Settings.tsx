@@ -17,6 +17,8 @@ import {
   type Priority,
 } from '../lib/settings';
 import { Icon } from './Icons';
+import { StudyMixEditor } from './StudyMixEditor';
+import { loadMix, saveMix } from '../lib/quiz/mix';
 
 interface Props {
   visible: boolean;
@@ -38,6 +40,11 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
   const [packs, setPacks] = useState<PackInfo[] | null>(null);
   const [shorts, setShorts] = useState(loadShortsSettings);
   const [timing, setTiming] = useState(loadQuizTiming);
+  const [mix, setMix] = useState(loadMix);
+  // Study can change it too
+  useEffect(() => {
+    if (visible) setMix(loadMix());
+  }, [visible]);
   /** Pack whose chapter list is open. */
   const [openPack, setOpenPack] = useState<string | null>(null);
 
@@ -238,6 +245,18 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
             Restablecer los shorts
           </button>
         )}
+      </section>
+
+      <section>
+        <h2>Estudiar: tipos de pregunta</h2>
+        <p className="muted small">Qué tipos de pregunta salen al estudiar un test, cuántas de cada uno y en qué orden. También se cambia desde la pantalla Estudiar.</p>
+        <StudyMixEditor
+          mix={mix}
+          onChange={(m) => {
+            setMix(m);
+            saveMix(m);
+          }}
+        />
       </section>
 
       <section>

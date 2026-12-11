@@ -2090,3 +2090,49 @@ details.pack > summary {
   margin: 8px 0;
   align-items: flex-start;
 }
+
+/* ---------------------------------------------------------------- select-all-that-apply questions */
+.quiz-option.multi .quiz-box {
+  border-radius: 6px;
+}
+.quiz-option.marked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-3));
+}
+.quiz-option.marked .quiz-box {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+.quiz-option.missed {
+  border-color: var(--ok);
+  border-style: dashed;
+}
+.quiz-missed-tag {
+  margin-left: auto;
+  color: var(--ok);
+  white-space: nowrap;
+}
+.study-mix {
+  margin: 4px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+}
+.study-mix summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mix-kinds li .sort-select {
+  margin-left: auto;
+}
+.mix-move {
+  display: inline-flex;
+  gap: 2px;
+}
+.mix-move .icon-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}

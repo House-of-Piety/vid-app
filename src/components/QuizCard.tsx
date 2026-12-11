@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Grade, ItemProgress, QuizItem } from '../lib/quiz/types';
 import { choiceOrder } from '../lib/quiz/session';
+import { answerOf, multiRight } from '../lib/quiz/parse';
 import { intervalLabel } from '../lib/quiz/srs';
 
 interface Props {
@@ -20,23 +21,27 @@ const GRADES: { g: Grade; label: string }[] = [
   { g: 'easy', label: 'Fácil' },
 ];
 
-/** One flashcard or multiple-choice question. Choice options are shuffled every time a card is shown. */
+/** One flashcard, multiple-choice or select-all-that-apply question. Options are shuffled every time a card is shown. */
 export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
   const [flipped, setFlipped] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [graded, setGraded] = useState<Grade | null>(null);
-  const order = useMemo(() => (item.type === 'choice' ? choiceOrder(item.choices.length, item.shuffle) : []), [item]);
+  const [marked, setMarked] = useState<Set<number>>(new Set());
+  const [checked, setChecked] = useState(false);
+  const order = useMemo(() => (item.type !== 'flashcard' ? choiceOrder(item.choices.length, item.shuffle) : []), [item]);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setFlipped(false);
     setPicked(null);
     setGraded(null);
+    setMarked(new Set());
+    setChecked(false);
     rootRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
   }, [item]);
 
-  const answered = item.type === 'choice' ? picked !== null : graded !== null;
-  const right = item.type === 'choice' ? picked === item.answer : graded !== 'again';
+  const answered = item.type === 'choice' ? picked !== null : item.type === 'multi' ? checked : graded !== null;
+  const right = item.type === 'choice' ? picked === item.answer : item.type === 'multi' ? multiRight(item.answers, marked) : graded !== 'again';
   const box = progress?.box ?? 1;
 
   // keyboard: 1-4 pick an option / grade, Space or Enter flips a flashcard
@@ -47,6 +52,14 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
       if (item.type === 'choice' && picked === null && n >= 1 && n <= order.length) {
         e.preventDefault();
         pick(order[n - 1]);
+      } else if (item.type === 'multi' && !checked) {
+        if (n >= 1 && n <= order.length) {
+          e.preventDefault();
+          toggle(order[n - 1]);
+        } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault();
+          check();
+        }
       } else if (item.type === 'flashcard') {
         if (!flipped && (e.key === ' ' || e.key === 'Enter')) {
           e.preventDefault();
@@ -66,6 +79,20 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
     setPicked(i);
     onAnswered(i === item.answer ? 'good' : 'again');
   }
+  function toggle(i: number) {
+    if (checked) return;
+    setMarked((m) => {
+      const n = new Set(m);
+      if (n.has(i)) n.delete(i);
+      else n.add(i);
+      return n;
+    });
+  }
+  function check() {
+    if (checked || item.type !== 'multi') return;
+    setChecked(true);
+    onAnswered(multiRight(item.answers, marked) ? 'good' : 'again');
+  }
   function grade(g: Grade) {
     if (graded !== null) return;
     setGraded(g);
@@ -75,7 +102,45 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
   return (
     <div className="quiz-card" ref={rootRef}>
       {meta && <div className="quiz-meta muted small">{meta}</div>}
-      {item.type === 'choice' ? (
+      {item.type === 'multi' ? (
+        <>
+          <p className="quiz-prompt">{item.prompt}</p>
+          <p className="muted small">Marca todas las correctas: puede haber varias, una, todas o ninguna.</p>
+          <div className="quiz-options" role="group" aria-label="Respuestas">
+            {order.map((ci, k) => {
+              const on = marked.has(ci);
+              const ok = item.answers.includes(ci);
+              const cls = !checked ? (on ? 'marked' : '') : ok ? (on ? 'right' : 'missed') : on ? 'wrong' : 'dim';
+              return (
+                <button
+                  key={ci}
+                  className={`quiz-option multi ${cls}`}
+                  onClick={() => toggle(ci)}
+                  disabled={checked}
+                  aria-pressed={on}
+                  aria-keyshortcuts={String(k + 1)}
+                >
+                  <span className="quiz-key quiz-box" aria-hidden="true">
+                    {on ? '✓' : k + 1}
+                  </span>
+                  <span>{item.choices[ci]}</span>
+                  {checked && ok && !on && <span className="small quiz-missed-tag">te faltó</span>}
+                </button>
+              );
+            })}
+          </div>
+          {!checked ? (
+            <button className="btn primary quiz-flip" onClick={check}>
+              Comprobar{marked.size ? ` (${marked.size} marcada${marked.size === 1 ? '' : 's'})` : ' (ninguna marcada)'}
+            </button>
+          ) : (
+            <p className={`quiz-verdict ${right ? 'right' : 'wrong'}`} role="status">
+              <strong>{right ? 'Correcto.' : 'No exactamente.'}</strong> {right ? '' : `Correctas: ${answerOf(item)}. `}
+              {item.explanation ?? ''}
+            </p>
+          )}
+        </>
+      ) : item.type === 'choice' ? (
         <>
           <p className="quiz-prompt">{item.prompt}</p>
           <div className="quiz-options" role="group" aria-label="Respuestas">

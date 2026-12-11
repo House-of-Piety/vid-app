@@ -37,7 +37,21 @@ export interface ChoiceItem extends ItemBase {
   shuffle: boolean;
 }
 
-export type QuizItem = FlashcardItem | ChoiceItem;
+/** Select every right option: any number may be right (none, some or all); the user picks freely and checks. */
+export interface MultiItem extends ItemBase {
+  type: 'multi';
+  prompt: string;
+  choices: string[];
+  /** Indexes of the right options (may be empty). */
+  answers: number[];
+  explanation?: string;
+  shuffle: boolean;
+}
+
+export type QuizItem = FlashcardItem | ChoiceItem | MultiItem;
+
+/** Question kinds the user picks from in Study: true/false is a `choice` with two options Verdadero/Falso. */
+export type QuizKind = 'flashcard' | 'single' | 'tf' | 'multi';
 
 export interface Quiz {
   format: 'chapter-player-quiz';

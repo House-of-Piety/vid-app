@@ -1,5 +1,5 @@
 /** Parser / validator for `.quiz.json` (pure, no DOM). */
-import type { ChoiceItem, FlashcardItem, PlaybackMode, Quiz, QuizChapter, QuizItem } from './types';
+import type { ChoiceItem, FlashcardItem, MultiItem, PlaybackMode, Quiz, QuizChapter, QuizItem, QuizKind } from './types';
 
 export class QuizError extends Error {}
 
@@ -72,6 +72,16 @@ export function parseQuiz(text: string): ParseResult {
         continue;
       }
       items.push({ ...base, type: 'choice', prompt, choices, answer, explanation: str(r.explanation), shuffle: r.shuffle !== false } satisfies ChoiceItem);
+    } else if (r.type === 'multi') {
+      const prompt = str(r.prompt);
+      const choices = Array.isArray(r.choices) ? r.choices.map((c) => String(c)) : [];
+      const raw = Array.isArray(r.answers) ? r.answers : null;
+      const answers = raw ? [...new Set(raw.filter((a): a is number => typeof a === 'number' && a % 1 === 0))].sort((a, b) => a - b) : [];
+      if (!prompt || choices.length < 2 || !raw || answers.length !== raw.length || answers.some((a) => a < 0 || a >= choices.length)) {
+        warnings.push(`Se ha saltado la pregunta ${itemId}: el enunciado, las opciones o las respuestas no son válidos.`);
+        continue;
+      }
+      items.push({ ...base, type: 'multi', prompt, choices, answers, explanation: str(r.explanation), shuffle: r.shuffle !== false } satisfies MultiItem);
     } else if (r.type === 'calc') {
       calcSkipped++;
       continue;
@@ -100,6 +110,24 @@ export function parseQuiz(text: string): ParseResult {
     warnings,
   };
 }
+
+const TF = /^(verdadero|falso|true|false|v|f|cierto)$/i;
+/** Which kind of question an item is (for choosing types in Study). */
+export function kindOf(it: QuizItem): QuizKind {
+  if (it.type === 'flashcard' || it.type === 'multi') return it.type;
+  return it.choices.length === 2 && it.choices.every((c) => TF.test(c.trim())) ? 'tf' : 'single';
+}
+
+/** Question text and the right answer as text (lists, review). */
+export const questionOf = (it: QuizItem) => (it.type === 'flashcard' ? it.front : it.prompt);
+export function answerOf(it: QuizItem): string {
+  if (it.type === 'flashcard') return it.back;
+  if (it.type === 'choice') return it.choices[it.answer];
+  return it.answers.length ? it.answers.map((a) => it.choices[a]).join(' · ') : 'Ninguna';
+}
+
+/** Right when exactly the right options are marked (none, some or all can be right). */
+export const multiRight = (answers: number[], marked: Set<number>) => answers.length === marked.size && answers.every((a) => marked.has(a));
 
 /** The second at which an item is asked in Checkpoints mode. */
 export const checkpointOf = (it: QuizItem) => it.checkpoint ?? it.source.end;

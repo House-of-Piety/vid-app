@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Grade, ItemProgress, Quiz, QuizItem } from '../lib/quiz/types';
-import { buildRound, type RoundKind } from '../lib/quiz/session';
+import { type RoundKind } from '../lib/quiz/session';
+import { answerOf, kindOf, questionOf } from '../lib/quiz/parse';
+import { countKinds, loadMix, orderByMix, randomRound, randomRoundSize, saveMix, type StudyMix } from '../lib/quiz/mix';
+import { StudyMixEditor } from './StudyMixEditor';
 import { isDue, progressKey } from '../lib/quiz/srs';
 import { loadProgress, recordAnswer } from '../lib/quiz/store';
 import { formatTime } from '../lib/chapterNav';
@@ -21,12 +24,15 @@ interface Round {
   results: boolean[];
 }
 
-const SIZES = [10, 20, 30];
 
 export function Study({ quiz, warnings, onClose, onWatch }: Props) {
   const [progress, setProgress] = useState<Map<string, ItemProgress>>(new Map());
   const [chapter, setChapter] = useState(0); // 0 = all
-  const [size, setSize] = useState(20);
+  const [mix, setMixState] = useState<StudyMix>(loadMix);
+  const setMix = (m: StudyMix) => {
+    setMixState(m);
+    saveMix(m);
+  };
   const [round, setRound] = useState<Round | null>(null);
   const [answered, setAnswered] = useState(false);
 
@@ -35,7 +41,13 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
   }, [quiz.id]);
 
   const keyOf = (it: QuizItem) => progressKey(quiz.id, it.id);
-  const pool = useMemo(() => quiz.items.filter((it) => !chapter || it.chapter === chapter), [quiz.items, chapter]);
+  const inChapter = useMemo(() => quiz.items.filter((it) => !chapter || it.chapter === chapter), [quiz.items, chapter]);
+  // only the kinds of question that are switched on
+  const pool = useMemo(() => {
+    const on = new Set(mix.kinds.filter((k) => k.on).map((k) => k.kind));
+    return inChapter.filter((it) => on.has(kindOf(it)));
+  }, [inChapter, mix]);
+  const randomSize = randomRoundSize(inChapter, mix);
   const now = Date.now();
   const due = pool.filter((it) => isDue(progress.get(keyOf(it)), now)).length;
   const missed = pool.filter((it) => (progress.get(keyOf(it))?.lapses ?? 0) > 0 && (progress.get(keyOf(it))?.box ?? 1) <= 2);
@@ -43,7 +55,11 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
   const chTitle = (n: number) => quiz.chapters.find((c) => c.index === n)?.title ?? `Capítulo ${n}`;
 
   function start(kind: RoundKind | 'missed') {
-    const items = kind === 'missed' ? buildRound('all', missed, progress, { size: 999, now: Date.now(), keyOf }) : buildRound(kind, pool, progress, { size, now: Date.now(), keyOf });
+    const now = Date.now();
+    const items =
+      kind === 'mixed'
+        ? randomRound(inChapter, mix, progress, { now, keyOf })
+        : orderByMix(kind === 'missed' ? missed : kind === 'due' ? pool.filter((it) => isDue(progress.get(keyOf(it)), now)) : pool, mix);
     if (!items.length) return;
     setAnswered(false);
     setRound({ items, pos: 0, results: [] });
@@ -102,21 +118,21 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                 ))}
               </select>
             </label>
-            <label>
-              <span className="muted small">Preguntas por ronda</span>
-              <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
-                {SIZES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
           </section>
+          <details className="study-mix">
+            <summary>
+              Tipos de pregunta ·{' '}
+              <span className="muted small">
+                {mix.kinds.filter((k) => k.on).length === 4 ? 'todos' : mix.kinds.filter((k) => k.on).length + ' de 4'}
+                {mix.order === 'grouped' ? ', por tipos' : ', mezcladas'}
+              </span>
+            </summary>
+            <StudyMixEditor mix={mix} onChange={setMix} available={countKinds(inChapter)} />
+          </details>
 
           <section className="study-start">
-            <button className="btn primary" onClick={() => start('mixed')}>
-              Ronda al azar ({Math.min(size, pool.length)})
+            <button className="btn primary" onClick={() => start('mixed')} disabled={!randomSize}>
+              Ronda al azar ({randomSize})
             </button>
             <button className="btn" onClick={() => start('due')} disabled={!due}>
               Para repasar ({due})
@@ -188,8 +204,8 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                       .filter((_, i) => !round.results[i])
                       .map((it) => (
                         <li key={it.id}>
-                          {it.type === 'choice' ? it.prompt : it.front}
-                          <span className="muted small">{it.type === 'choice' ? it.choices[it.answer] : it.back}</span>
+                          {questionOf(it)}
+                          <span className="muted small">{answerOf(it)}</span>
                         </li>
                       ))}
                   </ul>
@@ -206,7 +222,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                     className="btn"
                     onClick={() => {
                       setAnswered(false);
-                      setRound({ items: buildRound('all', round.items.filter((_, i) => !round.results[i]), progress, { size: 999, now: Date.now(), keyOf }), pos: 0, results: [] });
+                      setRound({ items: orderByMix(round.items.filter((_, i) => !round.results[i]), mix), pos: 0, results: [] });
                     }}
                   >
                     Repetir las que fallé
