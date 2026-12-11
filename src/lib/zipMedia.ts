@@ -93,7 +93,7 @@ export async function saveFile(file: File): Promise<SaveResult> {
   const touch = isIOS() || /Android/i.test(navigator.userAgent);
   try {
     if (picker && !touch) {
-      const h = await picker({ suggestedName: file.name, types: [{ description: 'Zip file', accept: { 'application/zip': ['.zip'] } }] });
+      const h = await picker({ suggestedName: file.name, types: [{ description: 'Archivo zip', accept: { 'application/zip': ['.zip'] } }] });
       const w = await h.createWritable();
       await w.write(file);
       await w.close();

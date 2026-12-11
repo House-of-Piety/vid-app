@@ -47,19 +47,19 @@ function FileView({ doc, onClose }: { doc: NamedFile; onClose: () => void }) {
   async function save() {
     try {
       const r = await saveFile(await doc.get());
-      setNote(r === 'cancelled' ? null : r === 'shared' ? 'Shared.' : 'Saved.');
+      setNote(r === 'cancelled' ? null : r === 'shared' ? 'Compartido.' : 'Guardado.');
     } catch (e) {
-      setNote(`Couldn't save: ${e instanceof Error ? e.message : e}`);
+      setNote(`No se pudo guardar: ${e instanceof Error ? e.message : e}`);
     }
   }
   return (
     <div className="doc-view">
       <header className="doc-bar">
-        <button className="icon-btn" onClick={onClose} aria-label="Back">
+        <button className="icon-btn" onClick={onClose} aria-label="Volver">
           <Icon name="back" />
         </button>
         <span className="doc-title">{doc.name}</span>
-        <button className="icon-btn" onClick={() => void save()} aria-label="Save to device" title="Save to device (Files / Downloads)">
+        <button className="icon-btn" onClick={() => void save()} aria-label="Guardar en el dispositivo" title="Guardar en el dispositivo (Archivos / Descargas)">
           <Icon name="download" />
         </button>
       </header>
@@ -75,9 +75,9 @@ function FileView({ doc, onClose }: { doc: NamedFile; onClose: () => void }) {
           <p>
             {kindLabel(doc.name)} · {formatBytes(doc.size)}
           </p>
-          <p className="muted small">The app can't show this type of file. Save it to the device and open it there.</p>
+          <p className="muted small">La app no puede mostrar este tipo de archivo. Guárdalo en el dispositivo y ábrelo allí.</p>
           <button className="btn primary" onClick={() => void save()}>
-            <Icon name="download" size={18} /> Save to device
+            <Icon name="download" size={18} /> Guardar en el dispositivo
           </button>
         </div>
       )}
@@ -124,7 +124,7 @@ function PracticeView({ doc, onClose }: { doc: NamedFile; onClose: () => void })
       const s = shim(saved);
       const withShim = /<head[^>]*>/i.test(text) ? text.replace(/<head[^>]*>/i, (h) => h + s) : s + text;
       if (!cancelled) setHtml(withShim);
-    })().catch((e: unknown) => !cancelled && setError(`Couldn't open the page: ${e instanceof Error ? e.message : e}`));
+    })().catch((e: unknown) => !cancelled && setError(`No se pudo abrir la página: ${e instanceof Error ? e.message : e}`));
     return () => {
       cancelled = true;
     };
@@ -150,7 +150,7 @@ function PracticeView({ doc, onClose }: { doc: NamedFile; onClose: () => void })
   return (
     <div className="doc-view practice-view">
       <header className="doc-bar">
-        <button className="icon-btn" onClick={onClose} aria-label="Back">
+        <button className="icon-btn" onClick={onClose} aria-label="Volver">
           <Icon name="back" />
         </button>
         <span className="doc-title">

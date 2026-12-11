@@ -16,7 +16,7 @@ export function PhonePicker({ value, onChange }: Props) {
   return (
     <div className="vr-phone">
       <label className="vr-field">
-        <span>Phone model</span>
+        <span>Modelo de móvil</span>
         <select
           value={value?.id ?? ''}
           onChange={(e) => {
@@ -25,34 +25,34 @@ export function PhonePicker({ value, onChange }: Props) {
           }}
         >
           <option value="" disabled>
-            Choose…
+            Elige…
           </option>
           {value?.id === 'calibrated' && <option value="calibrated">{value.name}</option>}
           {PHONES.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
-              {detected.some((d) => d.id === p.id) ? ' (matches this device)' : ''}
+              {detected.some((d) => d.id === p.id) ? ' (coincide con este dispositivo)' : ''}
             </option>
           ))}
         </select>
       </label>
       {value && (
         <p className="vr-muted">
-          Screen {value.heightMm.toFixed(1)} × {value.widthMm.toFixed(1)} mm ({value.heightPx} × {value.widthPx} px)
+          Pantalla {value.heightMm.toFixed(1)} × {value.widthMm.toFixed(1)} mm ({value.heightPx} × {value.widthPx} px)
         </p>
       )}
       {!value && detected.length > 0 && (
-        <p className="vr-muted">This screen size matches: {detected.map((d) => d.name).join('; ')}.</p>
+        <p className="vr-muted">Este tamaño de pantalla coincide con: {detected.map((d) => d.name).join('; ')}.</p>
       )}
       {!calibrating ? (
         <button className="vr-link" onClick={() => setCalibrating(true)}>
-          Not listed? Calibrate with a bank card
+          ¿No sale? Calibra con una tarjeta bancaria
         </button>
       ) : (
         <div className="vr-calib">
           <p>
-            Hold a bank card (or any ID-1 card, {CARD_WIDTH_MM} mm wide) flat against the screen, and drag the bar's right end until it is
-            exactly as wide as the card.
+            Apoya una tarjeta bancaria (o cualquier tarjeta ID-1, de {CARD_WIDTH_MM} mm de ancho) sobre la pantalla y arrastra el extremo
+            derecho de la barra hasta que mida exactamente lo mismo que la tarjeta.
           </p>
           <div
             className="vr-calib-bar"
@@ -66,7 +66,7 @@ export function PhonePicker({ value, onChange }: Props) {
             }}
             onPointerUp={() => (drag.current = null)}
             role="slider"
-            aria-label="Card width"
+            aria-label="Ancho de la tarjeta"
             aria-valuenow={Math.round(barPx)}
             aria-valuemin={120}
             aria-valuemax={window.innerWidth}
@@ -92,10 +92,10 @@ export function PhonePicker({ value, onChange }: Props) {
                 setCalibrating(false);
               }}
             >
-              Use this size
+              Usar este tamaño
             </button>
             <button className="btn" onClick={() => setCalibrating(false)}>
-              Cancel
+              Cancelar
             </button>
           </div>
         </div>

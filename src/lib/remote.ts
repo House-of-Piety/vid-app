@@ -168,17 +168,17 @@ async function api(cfg: RemoteConfig, path: string, accept = 'application/vnd.gi
     });
   } catch (e) {
     if ((e as DOMException)?.name === 'AbortError') throw e;
-    throw new RemoteError('Couldn’t reach GitHub. Are you online?');
+    throw new RemoteError('No se pudo conectar con GitHub. ¿Tienes conexión?');
   }
   if (r.ok) return r;
-  if (r.status === 401) throw new RemoteError('GitHub didn’t accept the token (expired or mistyped?). Connect again with a new token.');
-  if (r.status === 404) throw new RemoteError(`“${cfg.repo}” wasn’t found, or the token has no access to it.`);
+  if (r.status === 401) throw new RemoteError('GitHub no ha aceptado el token (¿caducado o mal escrito?). Vuelve a conectar con un token nuevo.');
+  if (r.status === 404) throw new RemoteError(`No se ha encontrado «${cfg.repo}», o el token no tiene acceso a él.`);
   if (r.status === 403 || r.status === 429) {
     const body = await r.text().catch(() => '');
-    if (/rate limit/i.test(body)) throw new RemoteError('GitHub’s rate limit was reached. Try again in a while.');
-    throw new RemoteError('The token isn’t allowed to read this repo (it needs Contents: Read-only, and the organisation may have to approve it).');
+    if (/rate limit/i.test(body)) throw new RemoteError('Se ha alcanzado el límite de peticiones de GitHub. Vuelve a intentarlo dentro de un rato.');
+    throw new RemoteError('El token no tiene permiso para leer este repo (necesita Contents: Read-only, y puede que la organización tenga que aprobarlo).');
   }
-  throw new RemoteError(`GitHub answered ${r.status}.`);
+  throw new RemoteError(`GitHub ha respondido ${r.status}.`);
 }
 
 /** List the packs on the repo's default branch. */
@@ -273,7 +273,7 @@ async function downloadParts(
   try {
     for (const part of parts) {
       const r = await api(cfg, `/repos/${cfg.repo}/git/blobs/${part.sha}`, 'application/vnd.github.raw', signal);
-      if (!r.body) throw new RemoteError('Empty answer from GitHub.');
+      if (!r.body) throw new RemoteError('GitHub ha devuelto una respuesta vacía.');
       const reader = r.body.getReader();
       let got = 0;
       for (;;) {
@@ -284,7 +284,7 @@ async function downloadParts(
         await sink.write(value as Uint8Array<ArrayBuffer>);
         onProgress?.(Math.min(1, done / total));
       }
-      if (part.size && got !== part.size) throw new RemoteError(`“${part.path}” arrived incomplete (${got} of ${part.size} bytes).`);
+      if (part.size && got !== part.size) throw new RemoteError(`«${part.path}» ha llegado incompleto (${got} de ${part.size} bytes).`);
     }
     const blob = await sink.finish();
     return new File([blob], name, { type });

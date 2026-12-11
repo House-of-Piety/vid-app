@@ -43,7 +43,7 @@ describe('quiz parser', () => {
     const { quiz, warnings } = parseQuiz(JSON.stringify(sample));
     expect(quiz.items.map((i) => i.id)).toEqual(['c1-fc-1', 'c1-mc-1', 'c2-tf-1']);
     expect(warnings.length).toBe(3);
-    expect(warnings.join(' ')).toMatch(/calculation/);
+    expect(warnings.join(' ')).toMatch(/cálculo/);
     expect(quiz.defaults).toEqual({ playback: 'end', mustAnswer: true });
     expect(quiz.chapters.map((c) => c.index)).toEqual([1, 2]);
     const tf = quiz.items[2];
@@ -53,7 +53,7 @@ describe('quiz parser', () => {
     expect(parseQuiz('﻿' + JSON.stringify(sample)).quiz.id).toBe('q-1');
     expect(() => parseQuiz('{')).toThrow(QuizError);
     expect(() => parseQuiz(JSON.stringify({ ...sample, format: 'x' }))).toThrow(QuizError);
-    expect(() => parseQuiz(JSON.stringify({ ...sample, version: 2 }))).toThrow(/version 2/);
+    expect(() => parseQuiz(JSON.stringify({ ...sample, version: 2 }))).toThrow(/versión 2/);
     expect(() => parseQuiz(JSON.stringify({ ...sample, items: [] }))).toThrow(QuizError);
   });
   it('checkpoint defaults to source.end; chapter ends follow the next start', () => {

@@ -122,7 +122,7 @@ export function totalsLine(d: Map<string, number>, items: { name: string; size: 
     const secs = of.map((i) => durationOf(d, i.name, i.size));
     const sum = secs.reduce<number>((s, v) => s + (v ?? 0), 0);
     const missing = secs.some((v) => !v);
-    parts.push(`${kind === 'video' ? 'Video' : 'Audio'} • ${sum ? formatTime(sum) : '…'}${missing && sum ? '+' : ''}`);
+    parts.push(`${kind === 'video' ? 'Vídeo' : 'Audio'} • ${sum ? formatTime(sum) : '…'}${missing && sum ? '+' : ''}`);
   }
   return parts.join(' | ');
 }

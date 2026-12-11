@@ -27,20 +27,20 @@ export function ChaptersPanel({ open, chapters, current, sourceLabel, onPick, on
   return (
     <>
       <div className={`scrim ${open ? 'show' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`chapters-panel ${open ? 'open' : ''}`} aria-label="Chapters" aria-hidden={!open} inert={!open}>
+      <aside className={`chapters-panel ${open ? 'open' : ''}`} aria-label="Capítulos" aria-hidden={!open} inert={!open}>
         <header>
           <div className="grab" aria-hidden="true" />
-          <h2>Chapters</h2>
+          <h2>Capítulos</h2>
           <span className="muted small">{chapters.length ? `${chapters.length} · ${sourceLabel}` : ''}</span>
-          <button className="icon-btn" onClick={onVR} aria-label="VR mode" title="VR mode">
+          <button className="icon-btn" onClick={onVR} aria-label="Modo VR" title="Modo VR">
             <Icon name="vr" />
           </button>
-          <button className="icon-btn" onClick={onClose} aria-label="Close chapters">
+          <button className="icon-btn" onClick={onClose} aria-label="Cerrar capítulos">
             <Icon name="close" />
           </button>
         </header>
         {chapters.length === 0 ? (
-          <p className="muted pad">No chapters</p>
+          <p className="muted pad">Sin capítulos</p>
         ) : (
           <ol ref={listRef}>
             {chapters.map((c, i) => (

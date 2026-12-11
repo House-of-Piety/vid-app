@@ -134,7 +134,7 @@ export class VRSession {
     this.canvas.tabIndex = 0;
     this.rotateMsg = document.createElement('div');
     this.rotateMsg.className = 'vr-rotate';
-    this.rotateMsg.innerHTML = '<div class="vr-rotate-icon"></div><p>Turn your phone to landscape</p>';
+    this.rotateMsg.innerHTML = '<div class="vr-rotate-icon"></div><p>Pon el móvil en horizontal</p>';
     opts.container.append(this.canvas, this.rotateMsg);
     this.hudCanvas.width = HUD_W;
     this.hudCanvas.height = HUD_H;
@@ -294,7 +294,7 @@ export class VRSession {
   }
 
   private hudContent(): HudContent {
-    return this.opts.hud?.getContent() ?? { title: '', buttons: [{ id: 'recenter', label: 'Recenter', icon: 'recenter' }, { id: 'exit', label: 'Exit VR', icon: 'exit' }] };
+    return this.opts.hud?.getContent() ?? { title: '', buttons: [{ id: 'recenter', label: 'Recentrar', icon: 'recenter' }, { id: 'exit', label: 'Salir de VR', icon: 'exit' }] };
   }
 
   private activate(i: number) {

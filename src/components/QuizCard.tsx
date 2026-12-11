@@ -14,10 +14,10 @@ interface Props {
 }
 
 const GRADES: { g: Grade; label: string }[] = [
-  { g: 'again', label: 'Again' },
-  { g: 'hard', label: 'Hard' },
-  { g: 'good', label: 'Good' },
-  { g: 'easy', label: 'Easy' },
+  { g: 'again', label: 'Otra vez' },
+  { g: 'hard', label: 'Difícil' },
+  { g: 'good', label: 'Bien' },
+  { g: 'easy', label: 'Fácil' },
 ];
 
 /** One flashcard or multiple-choice question. Choice options are shuffled every time a card is shown. */
@@ -78,7 +78,7 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
       {item.type === 'choice' ? (
         <>
           <p className="quiz-prompt">{item.prompt}</p>
-          <div className="quiz-options" role="group" aria-label="Answers">
+          <div className="quiz-options" role="group" aria-label="Respuestas">
             {order.map((ci, k) => {
               const cls = picked === null ? '' : ci === item.answer ? 'right' : ci === picked ? 'wrong' : 'dim';
               return (
@@ -93,22 +93,22 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
           </div>
           {picked !== null && (
             <p className={`quiz-verdict ${right ? 'right' : 'wrong'}`} role="status">
-              <strong>{right ? 'Right.' : 'Not quite.'}</strong> {item.explanation ?? (right ? '' : `Answer: ${item.choices[item.answer]}`)}
+              <strong>{right ? 'Correcto.' : 'No exactamente.'}</strong> {item.explanation ?? (right ? '' : `Respuesta: ${item.choices[item.answer]}`)}
             </p>
           )}
         </>
       ) : (
         <>
           <p className="quiz-prompt">{item.front}</p>
-          {item.hint && !flipped && <p className="muted small">Hint: {item.hint}</p>}
+          {item.hint && !flipped && <p className="muted small">Pista: {item.hint}</p>}
           {!flipped ? (
             <button className="btn primary quiz-flip" onClick={() => setFlipped(true)}>
-              Show answer
+              Ver la respuesta
             </button>
           ) : (
             <>
               <div className="quiz-back">{item.back}</div>
-              <div className="quiz-grades" role="group" aria-label="How well did you know it?">
+              <div className="quiz-grades" role="group" aria-label="¿Qué tal te la sabías?">
                 {GRADES.map(({ g, label }, k) => (
                   <button
                     key={g}

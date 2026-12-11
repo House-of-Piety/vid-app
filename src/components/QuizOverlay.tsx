@@ -25,9 +25,9 @@ interface Props {
 }
 
 const HEADING: Record<QuizPrompt['reason'], string> = {
-  checkpoint: 'Quick question',
-  end: 'End of chapter',
-  missed: 'Missed while the screen was off',
+  checkpoint: 'Pregunta rápida',
+  end: 'Fin del capítulo',
+  missed: 'Pendientes de cuando la pantalla estaba apagada',
 };
 
 /** A question shown over the paused video / audio cover during playback. */
@@ -54,7 +54,7 @@ export function QuizOverlay({ quiz, prompt, mustAnswer, progress, onProgress, on
           <>
             <span>
               {HEADING[prompt.reason]}
-              {prompt.items.length > 1 ? ` · ${prompt.pos + 1} of ${prompt.items.length}` : ''}
+              {prompt.items.length > 1 ? ` · ${prompt.pos + 1} de ${prompt.items.length}` : ''}
             </span>
             {chapter && <span>{chapter}</span>}
           </>
@@ -67,17 +67,17 @@ export function QuizOverlay({ quiz, prompt, mustAnswer, progress, onProgress, on
           <div className="quiz-actions">
             {done && answered?.right === false && (
               <button className="btn" onClick={() => onRewind(Math.max(0, item.source.start - 2))}>
-                Rewind to explanation
+                Volver a la explicación
               </button>
             )}
             {done && (
               <button className="btn primary" onClick={go} autoFocus>
-                {last ? 'Continue' : 'Next question'}
+                {last ? 'Continuar' : 'Siguiente pregunta'}
               </button>
             )}
             {!done && !mustAnswer && (
               <button className="btn" onClick={go}>
-                Skip
+                Saltar
               </button>
             )}
           </div>

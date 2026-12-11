@@ -86,11 +86,11 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
           return {
             title: `${p.label}: ${p.format(t[p.key])}`,
             buttons: [
-              { id: 'minus', label: 'Less', icon: 'minus' },
-              { id: 'cycle', label: 'Next setting', icon: 'cycle' },
-              { id: 'plus', label: 'More', icon: 'plus' },
-              { id: 'recenter', label: 'Recenter', icon: 'recenter' },
-              { id: 'exit', label: 'Done', icon: 'exit' },
+              { id: 'minus', label: 'Menos', icon: 'minus' },
+              { id: 'cycle', label: 'Siguiente ajuste', icon: 'cycle' },
+              { id: 'plus', label: 'Más', icon: 'plus' },
+              { id: 'recenter', label: 'Recentrar', icon: 'recenter' },
+              { id: 'exit', label: 'Hecho', icon: 'exit' },
             ],
           };
         },
@@ -109,11 +109,11 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
           title: st.chapterTitle,
           progress: st.progress,
           buttons: [
-            { id: 'prev', label: 'Prev chapter', icon: 'prev' },
-            { id: 'play', label: st.playing ? 'Pause' : 'Play', icon: st.playing ? 'pause' : 'play' },
-            { id: 'next', label: 'Next chapter', icon: 'next' },
-            { id: 'recenter', label: 'Recenter', icon: 'recenter' },
-            { id: 'exit', label: 'Exit VR', icon: 'exit' },
+            { id: 'prev', label: 'Cap. anterior', icon: 'prev' },
+            { id: 'play', label: st.playing ? 'Pausa' : 'Reproducir', icon: st.playing ? 'pause' : 'play' },
+            { id: 'next', label: 'Cap. siguiente', icon: 'next' },
+            { id: 'recenter', label: 'Recentrar', icon: 'recenter' },
+            { id: 'exit', label: 'Salir de VR', icon: 'exit' },
           ],
         };
       },
@@ -131,7 +131,7 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
   async function start() {
     const c = cfgRef.current;
     if (!c?.phone) {
-      setMessage('Choose your phone model first, so the lenses line up.');
+      setMessage('Elige primero el modelo de tu móvil, para que las lentes queden alineadas.');
       return;
     }
     let headTracking = c.scene.headTracking;
@@ -140,7 +140,7 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
       const ok = await requestMotionPermission();
       if (!ok) {
         headTracking = false;
-        setMessage('Motion access was not allowed, so the screen stays fixed. (Allow it in the next prompt, or check that the app is on HTTPS.)');
+        setMessage('No se ha permitido el acceso al movimiento, así que la pantalla se queda fija. (Permítelo en el siguiente aviso, o comprueba que la app va por HTTPS.)');
       }
     }
     if (!isIOS()) {
@@ -196,10 +196,10 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
     <div className={`vr-root ${running ? 'running' : ''}`}>
       <div ref={container} className="vr-stage" />
       {!running && (
-        <div className="vr-setup" role="dialog" aria-label="VR mode">
-          <h2>{testPattern ? 'Lens test pattern' : 'VR mode'}</h2>
+        <div className="vr-setup" role="dialog" aria-label="Modo VR">
+          <h2>{testPattern ? 'Imagen de prueba de las lentes' : 'Modo VR'}</h2>
           <label className="vr-field">
-            <span>Viewer</span>
+            <span>Visor</span>
             <select
               value={cfg.activeId}
               onChange={(e) => {
@@ -225,8 +225,8 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
           {!testPattern && (
             <>
               <div className="vr-field">
-                <span>Screen</span>
-                <div className="vr-seg" role="group" aria-label="Screen size preset">
+                <span>Pantalla</span>
+                <div className="vr-seg" role="group" aria-label="Tamaño de pantalla">
                   {(Object.keys(SCREEN_PRESETS) as ScreenPreset[]).map((k) => (
                     <button key={k} className={cfg.scene.preset === k ? 'on' : ''} onClick={() => setPreset(k)}>
                       {SCREEN_PRESETS[k].label}
@@ -236,33 +236,33 @@ export function VRView({ source, sourceVersion, isVideo, playback, testPattern, 
               </div>
               <label className="vr-check">
                 <input type="checkbox" checked={cfg.scene.headTracking} onChange={(e) => setScene({ headTracking: e.target.checked })} />
-                Head tracking (screen stays put when you turn your head)
+                Seguimiento de la cabeza (la pantalla se queda en su sitio al girar la cabeza)
               </label>
               {isVideo && (
                 <label className="vr-check">
                   <input type="checkbox" checked={cfg.scene.sbs} onChange={(e) => setScene({ sbs: e.target.checked })} />
-                  Video is side-by-side 3D
+                  El vídeo es 3D lado a lado
                 </label>
               )}
             </>
           )}
           {testPattern && (
             <p className="vr-muted">
-              In the viewer: tap to show the controls, then use Less / More to adjust and “Next setting” to switch. Lines should look
-              straight and all four coloured edges should be visible.
+              En el visor: toca para ver los controles y usa Menos / Más para ajustar y «Siguiente ajuste» para cambiar. Las líneas deben
+              verse rectas y los cuatro bordes de colores deben verse.
             </p>
           )}
           {message && <p className="vr-msg">{message}</p>}
           <p className="vr-muted small">
-            {prof.params.vendor} {prof.params.model} · turn the phone to landscape and put it in the viewer after starting. Tap the
-            screen for controls; look at a button for 1.5 s or tap while looking at it.
+            {prof.params.vendor} {prof.params.model} · al empezar, pon el móvil en horizontal y mételo en el visor. Toca la
+            pantalla para ver los controles; mira un botón 1,5 s o toca mientras lo miras.
           </p>
           <div className="vr-row">
             <button className="btn primary" onClick={start}>
-              Start
+              Empezar
             </button>
             <button className="btn" onClick={exit}>
-              Cancel
+              Cancelar
             </button>
           </div>
         </div>

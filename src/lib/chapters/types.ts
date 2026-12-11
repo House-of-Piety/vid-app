@@ -40,6 +40,6 @@ export function finishChapters(list: { start: number; end?: number; title: strin
     if (next) end = next.start;
     else if (duration && duration > c.start) end = duration;
     else end = c.end ?? c.start;
-    return { start: c.start, end: Math.max(end, c.start), title: c.title.trim() || `Chapter ${i + 1}` };
+    return { start: c.start, end: Math.max(end, c.start), title: c.title.trim() || `Capítulo ${i + 1}` };
   });
 }

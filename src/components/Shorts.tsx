@@ -301,12 +301,12 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
   return (
     <div className="shorts" ref={rootRef} hidden={!visible}>
       {sources === null ? (
-        <div className="shorts-empty">Getting the shorts ready…</div>
+        <div className="shorts-empty">Preparando los shorts…</div>
       ) : cards.length === 0 ? (
         <div className="shorts-empty">
           <div>
-            <p>No shorts yet.</p>
-            <p className="small">Shorts are made from packs kept in the app that have captions. Keep a pack (Home → Online → Keep in app) and come back.</p>
+            <p>Todavía no hay shorts.</p>
+            <p className="small">Los shorts se hacen con los packs guardados en la app que tienen subtítulos. Guarda un pack (Inicio → En línea → Guardar en la app) y vuelve.</p>
           </div>
         </div>
       ) : (
@@ -324,7 +324,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                     <div className="short-pack">
                       {displayTitle(s.media.name)} · {nInRound}/{roundClips(c.round)}
                     </div>
-                    <div className="short-chapter">{c.clip.chapterTitle || `Part ${c.clip.n}`}</div>
+                    <div className="short-chapter">{c.clip.chapterTitle || `Parte ${c.clip.n}`}</div>
                   </div>
                   <div className={`short-media ${s.media.kind === 'video' ? '' : 'audio-only'}`}>
                     {s.media.kind !== 'video' && <Icon name="audio" size={56} />}
@@ -332,9 +332,9 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                   </div>
                   <div className="short-caption">{isActive ? caption : ''}</div>
                   {isActive && (needTap || (paused && !ended)) && (
-                    <div className="short-hint">{needTap ? 'Tap to play' : 'Paused · tap to play'}</div>
+                    <div className="short-hint">{needTap ? 'Toca para reproducir' : 'En pausa · toca para reproducir'}</div>
                   )}
-                  {isActive && ended && <div className="short-hint">Swipe up for the next one · tap to watch again</div>}
+                  {isActive && ended && <div className="short-hint">Desliza hacia arriba para el siguiente · toca para volver a verlo</div>}
                   <div className="short-actions" onClick={(e) => e.stopPropagation()}>
                     <button
                       className="btn small-btn"
@@ -343,7 +343,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                         onOpen(s.media, isActive ? Math.max(c.clip.start, time) : c.clip.start);
                       }}
                     >
-                      <Icon name="play" size={16} /> Watch from here
+                      <Icon name="play" size={16} /> Ver desde aquí
                     </button>
                   </div>
                   <div className="short-bar">
@@ -357,7 +357,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
               const k = `${c.quizId}|${c.item.id}`;
               return (
                 <section key={key} data-idx={i} className="short quiz-short">
-                  <span className="short-tag">Quick check · {s ? displayTitle(s.media.name) : ''}</span>
+                  <span className="short-tag">Repaso rápido · {s ? displayTitle(s.media.name) : ''}</span>
                   {i === active ? (
                     <QuizCard
                       item={c.item}
@@ -368,18 +368,18 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                           <div className="quiz-actions">
                             {!right && s && (
                               <button className="btn small-btn" onClick={() => onOpen(s.media, c.item.source.start)}>
-                                <Icon name="play" size={16} /> Watch the part that explains it
+                                <Icon name="play" size={16} /> Ver la parte que lo explica
                               </button>
                             )}
                             <button className="btn small-btn primary" onClick={() => go(1)}>
-                              Next
+                              Siguiente
                             </button>
                           </div>
                         )
                       }
                     />
                   ) : (
-                    <p className="muted">A question about what you just watched.</p>
+                    <p className="muted">Una pregunta sobre lo que acabas de ver.</p>
                   )}
                 </section>
               );
@@ -387,21 +387,21 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
             const st = stats[c.round];
             return (
               <section key={key} data-idx={i} className="short end-short">
-                <span className="short-tag">Round {c.round} done</span>
+                <span className="short-tag">Ronda {c.round} terminada</span>
                 <div className="big">{st?.clips.size ?? 0}</div>
-                <div>short{st?.clips.size === 1 ? '' : 's'} watched</div>
+                <div>short{st?.clips.size === 1 ? '' : 's'} visto{st?.clips.size === 1 ? '' : 's'}</div>
                 {st && st.asked > 0 && (
                   <div className="muted">
-                    {st.right} of {st.asked} question{st.asked === 1 ? '' : 's'} right
+                    {st.right} de {st.asked} pregunta{st.asked === 1 ? '' : 's'} bien
                   </div>
                 )}
-                <p className="muted small">That’s a round. Take a break, or keep going on purpose.</p>
+                <p className="muted small">Eso es una ronda. Descansa un poco, o sigue si de verdad quieres.</p>
                 <div className="actions">
                   <button className="btn" onClick={onHome}>
-                    Back to Home
+                    Volver a Inicio
                   </button>
                   <button className="btn primary" onClick={() => anotherRound(c.round)}>
-                    Another round
+                    Otra ronda
                   </button>
                 </div>
               </section>

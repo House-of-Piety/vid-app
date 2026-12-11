@@ -31,7 +31,7 @@ export function intervalMs(box: number): number {
 /** Days until next review if this grade is given now (for button labels). */
 export function intervalLabel(box: number, grade: Grade): string {
   const d = INTERVAL_DAYS[nextBox(box, grade) - 1];
-  return d === 0 ? 'now' : `${d} d`;
+  return d === 0 ? 'ahora' : `${d} d`;
 }
 
 export function review(p: ItemProgress, grade: Grade, now: number): ItemProgress {

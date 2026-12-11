@@ -28,9 +28,9 @@ export interface FineTune {
 export type ScreenPreset = 'cinema' | 'comfortable' | 'small';
 
 export const SCREEN_PRESETS: Record<ScreenPreset, { label: string; widthM: number; distanceM: number }> = {
-  cinema: { label: 'Cinema', widthM: 9, distanceM: 4.5 },
-  comfortable: { label: 'Comfortable', widthM: 3.2, distanceM: 2.6 },
-  small: { label: 'Small', widthM: 2, distanceM: 2.8 },
+  cinema: { label: 'Cine', widthM: 9, distanceM: 4.5 },
+  comfortable: { label: 'Cómoda', widthM: 3.2, distanceM: 2.6 },
+  small: { label: 'Pequeña', widthM: 2, distanceM: 2.8 },
 };
 
 export const DEFAULT_TUNE: FineTune = {

@@ -110,10 +110,10 @@ async function writeOne(backend: Backend, id: string, role: Role, file: File, on
 
 async function readOne(item: ImportedItem, role: Role): Promise<File> {
   const meta = item.files.find((f) => f.role === role);
-  if (!meta) throw new Error(`No ${role} file`);
+  if (!meta) throw new Error(`Falta el archivo ${role}`);
   if (item.backend === 'idb') {
     const blob = await idbGet<Blob>('importBlobs', `${item.id}/${role}`);
-    if (!blob) throw new Error('Imported file is missing');
+    if (!blob) throw new Error('Falta el archivo guardado');
     return new File([blob], meta.name, { type: meta.type });
   }
   const dir = await itemDir(item.id, false);

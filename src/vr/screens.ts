@@ -58,7 +58,7 @@ export function calibratedScreen(cardWidthCssPx: number, cssW: number, cssH: num
   const h = Math.max(cssW, cssH);
   return {
     id: 'calibrated',
-    name: 'Calibrated with a bank card',
+    name: 'Calibrado con una tarjeta bancaria',
     widthMm: Math.round(w * mmPerCss * 100) / 100,
     heightMm: Math.round(h * mmPerCss * 100) / 100,
     widthPx: w,

@@ -48,12 +48,12 @@ interface Props {
 
 type Sub = 'kept' | 'online';
 type Sort = 'az' | 'recent' | 'most' | 'least';
-const SORT_LABEL: Record<Sort, string> = { az: 'A–Z', recent: 'Recently added', most: 'Most time spent', least: 'Least time spent' };
+const SORT_LABEL: Record<Sort, string> = { az: 'A–Z', recent: 'Añadidos recientemente', most: 'Más tiempo dedicado', least: 'Menos tiempo dedicado' };
 const FILTERS: { f: TypeFilter; label: string }[] = [
-  { f: 'all', label: 'All' },
-  { f: 'video', label: 'Videos' },
+  { f: 'all', label: 'Todo' },
+  { f: 'video', label: 'Vídeos' },
   { f: 'audio', label: 'Audio' },
-  { f: 'docs', label: 'Docs' },
+  { f: 'docs', label: 'Documentos' },
 ];
 /** The row type a kept item is listed as. */
 const keptType = (i: ImportedItem): FileType =>
@@ -62,16 +62,16 @@ const stored = <T extends string>(key: string, ok: readonly T[], def: T): T => {
   const v = localStorage.getItem(key) as T | null;
   return v && ok.includes(v) ? v : def;
 };
-/** "2 h 05 min" / "14 min" spent. */
+/** "2 h 05 min" / "14 min" dedicados. */
 const spent = (sec: number) => {
   const m = Math.round(sec / 60);
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 };
 
 const BACKEND_LABEL: Record<Backend, string> = {
-  opfs: 'private app files (OPFS)',
-  'opfs-worker': 'private app files (OPFS, worker)',
-  idb: 'app database (IndexedDB)',
+  opfs: 'archivos privados de la app (OPFS)',
+  'opfs-worker': 'archivos privados de la app (OPFS, worker)',
+  idb: 'base de datos de la app (IndexedDB)',
 };
 
 const sameFile = (r: Pick<ResumeState, 'name' | 'size'>, m: Pick<MediaItem, 'name' | 'size'>) =>
@@ -101,7 +101,7 @@ function docRow(d: NamedFile, onOpenDoc: (d: NamedFile) => void, actions?: PackR
       type: 'source',
       title: displayTitle(d.name),
       detail: marked
-        ? `All the source material in one PDF, marked where the script uses it · ${formatBytes(d.size)}`
+        ? `Todo el material de origen en un PDF, marcado donde lo usa el guion · ${formatBytes(d.size)}`
         : `${kindLabel(d.name)} · ${formatBytes(d.size)}`,
       onOpen: () => onOpenDoc(d),
       actions,
@@ -113,7 +113,7 @@ function docRow(d: NamedFile, onOpenDoc: (d: NamedFile) => void, actions?: PackR
     key: `doc:${d.folder}/${d.name}`,
     type: pdf ? 'pdf' : 'practice',
     title: displayTitle(d.name),
-    detail: `${pdf ? 'PDF · read it on its own or beside the video' : 'Practice page (HTML)'} · ${formatBytes(d.size)}`,
+    detail: `${pdf ? 'PDF · léelo solo o junto al vídeo' : 'Página de práctica (HTML)'} · ${formatBytes(d.size)}`,
     onOpen: () => onOpenDoc(d),
     actions,
   };
@@ -190,7 +190,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       setLibraryDocs(found.docs);
       setNeedsPermission(false);
     } catch (e) {
-      setMessage(`Couldn't read the folder: ${e instanceof Error ? e.message : e}`);
+      setMessage(`No se pudo leer la carpeta: ${e instanceof Error ? e.message : e}`);
     } finally {
       setScanning(false);
     }
@@ -219,7 +219,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         await cacheQuiz(await (await f.get()).text());
         n++;
       } catch (e) {
-        setMessage(`“${f.name}”: ${e instanceof Error ? e.message : e}`);
+        setMessage(`«${f.name}»: ${e instanceof Error ? e.message : e}`);
       }
     }
     if (n) setQuizzes(await listCachedQuizzes());
@@ -234,21 +234,21 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       try {
         files.push(...(await namedFromZip(z)));
       } catch (e) {
-        setMessage(`“${z.name}”: ${e instanceof Error ? e.message : e}`);
+        setMessage(`«${z.name}»: ${e instanceof Error ? e.message : e}`);
         return;
       }
     }
     const items = groupFiles(files);
     const docs = docsFrom(files);
     void cacheQuizzes(files).then((n) => {
-      if (n && !items.length && !docs.length) setMessage(n === 1 ? 'Quiz added. Open it under Study.' : `${n} quizzes added. Open them under Study.`);
+      if (n && !items.length && !docs.length) setMessage(n === 1 ? 'Test añadido. Ábrelo en Estudiar.' : `${n} tests añadidos. Ábrelos en Estudiar.`);
     });
     if (!items.length && !docs.length) {
       if (files.some((f) => isQuizName(f.name))) return;
       setMessage(
         zips.length
-          ? 'Nothing to open inside the zip (no audio, video, PDF or practice page).'
-          : 'No playable media in the selection. Pick the audio/video file (and its .vtt / .pdf files) together, or a study .zip.',
+          ? 'No hay nada que abrir en el zip (ni audio, ni vídeo, ni PDF, ni página de práctica).'
+          : 'No hay nada reproducible en la selección. Elige el archivo de audio o vídeo (junto con sus .vtt / .pdf), o un .zip de estudio.',
       );
       return;
     }
@@ -297,9 +297,9 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       }
       await keepPack(pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'keep', p }));
       setQuizzes(await listCachedQuizzes());
-      setMessage(`“${pack.title}” is now kept in the app (works offline).`);
+      setMessage(`«${pack.title}» ya está guardado en la app (funciona sin conexión).`);
     } catch (e) {
-      setMessage(`Couldn't keep “${pack.title}”: ${e instanceof Error ? e.message : e}. There may not be enough free space.`);
+      setMessage(`No se pudo guardar «${pack.title}»: ${e instanceof Error ? e.message : e}. Puede que no haya espacio suficiente.`);
       await refresh();
     } finally {
       setPackBusy(null);
@@ -321,10 +321,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     try {
       const file = await zipPack(pack.title, pack.folder, pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'zip', p }));
       const r = await saveFile(file);
-      if (r === 'downloaded') setMessage(`“${file.name}” downloaded.`);
-      else if (r === 'saved') setMessage(`Saved “${file.name}”.`);
+      if (r === 'downloaded') setMessage(`«${file.name}» descargado.`);
+      else if (r === 'saved') setMessage(`«${file.name}» guardado.`);
     } catch (e) {
-      setMessage(`Couldn’t make the zip: ${e instanceof Error ? e.message : e}`);
+      setMessage(`No se pudo crear el zip: ${e instanceof Error ? e.message : e}`);
     } finally {
       setPackBusy(null);
     }
@@ -335,33 +335,33 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     try {
       const freed = await cleanStorage();
       await refresh();
-      setMessage(freed > 0 ? `Freed ${formatBytes(freed)}. Kept files weren’t touched.` : 'Nothing left over to remove.');
+      setMessage(freed > 0 ? `Liberados ${formatBytes(freed)}. Los archivos guardados no se han tocado.` : 'No queda nada por limpiar.');
     } finally {
       setCleaning(false);
     }
   }
 
   async function removeImported(item: ImportedItem) {
-    if (!confirm(`Delete “${item.name}” from app storage? Your saved position is kept.`)) return;
+    if (!confirm(`¿Borrar «${item.name}» del almacenamiento de la app? Tu posición guardada se conserva.`)) return;
     await deleteImported(item);
     await refresh();
   }
 
   async function removeAllKept() {
     const size = imported.reduce((s, i) => s + i.files.reduce((t, f) => t + f.size, 0), 0);
-    if (!confirm(`Delete everything kept in the app (${imported.length} files, ${formatBytes(size)})? This can't be undone; the original files and zips aren't touched. Saved positions and quiz progress are kept.`)) return;
+    if (!confirm(`¿Borrar todo lo guardado en la app (${imported.length} archivos, ${formatBytes(size)})? No se puede deshacer; los archivos y zips originales no se tocan. Se conservan las posiciones guardadas y el progreso de los tests.`)) return;
     await deleteAllImported();
     await refresh();
-    setMessage('Everything kept in the app was deleted.');
+    setMessage('Se ha borrado todo lo guardado en la app.');
   }
 
   async function removeKeptPack(title: string, items: ImportedItem[], packQuizzes: CachedQuiz[]) {
     const size = items.reduce((s, i) => s + i.files.reduce((t, f) => t + f.size, 0), 0);
-    if (!confirm(`Delete the pack “${title}” (${items.length} file${items.length === 1 ? '' : 's'}, ${formatBytes(size)}) from app storage? Saved positions and quiz progress are kept.`)) return;
+    if (!confirm(`¿Borrar el pack «${title}» (${items.length} archivo${items.length === 1 ? '' : 's'}, ${formatBytes(size)}) del almacenamiento de la app? Se conservan las posiciones guardadas y el progreso de los tests.`)) return;
     for (const it of items) await deleteImported(it);
     for (const q of packQuizzes) await deleteCachedQuiz(q.id, false);
     await refresh();
-    setMessage(`“${title}” deleted from app storage.`);
+    setMessage(`«${title}» borrado del almacenamiento de la app.`);
   }
 
   const allMedia = useMemo(() => [...picked, ...library], [picked, library]);
@@ -403,12 +403,12 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     } catch (e) {
       const quiz = await loadCachedQuiz(q.id).catch(() => null);
       if (quiz) onStudy(quiz, [], media);
-      else setMessage(`Couldn't open the quiz: ${e instanceof Error ? e.message : e}`);
+      else setMessage(`No se pudo abrir el test: ${e instanceof Error ? e.message : e}`);
     }
   }
 
   async function removeQuiz(q: CachedQuiz) {
-    if (!confirm(`Remove the quiz “${q.title}” and its progress from the app? The file itself isn't touched.`)) return;
+    if (!confirm(`¿Quitar el test «${q.title}» y su progreso de la app? El archivo en sí no se toca.`)) return;
     await deleteCachedQuiz(q.id, true);
     setQuizzes(await listCachedQuizzes());
   }
@@ -421,7 +421,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     const m = new Map<string, Pack>();
     const at = (f: string, isPicked: boolean) => {
       const packFolder = sourceOf(f).pack; // a Source subfolder belongs to its pack
-      const title = packFolder || (isPicked ? 'Opened files' : folder?.name ?? 'Files');
+      const title = packFolder || (isPicked ? 'Archivos abiertos' : folder?.name ?? 'Archivos');
       let p = m.get(title);
       if (!p) m.set(title, (p = { key: `lib:${title}`, title, folder: packFolder, media: [], docs: [] }));
       return p;
@@ -437,7 +437,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const keptPacks = useMemo(() => {
     const m = new Map<string, { title: string; items: ImportedItem[] }>();
     for (const it of imported) {
-      const title = sourceOf(it.folder).pack || 'Kept files';
+      const title = sourceOf(it.folder).pack || 'Archivos guardados';
       const p = m.get(title) ?? { title, items: [] };
       p.items.push(it);
       m.set(title, p);
@@ -479,7 +479,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     key: `quiz:${q.id}`,
     type: 'quiz',
     title: q.title,
-    detail: `${q.itemCount} questions · flashcards and questions, also during the video`,
+    detail: `${q.itemCount} preguntas · tarjetas y preguntas, también durante el vídeo`,
     onOpen: () => void openStudy(q),
     actions,
   });
@@ -501,14 +501,14 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         key: `quizfile:${m.id}`,
         type: 'quiz',
         title: displayTitle(m.name),
-        detail: 'Quiz · flashcards and questions, also during the video',
+        detail: 'Test · tarjetas y preguntas, también durante el vídeo',
         onOpen: async () => {
           try {
             const res = await cacheQuiz(await (await getQuiz()).text());
             setQuizzes(await listCachedQuizzes());
             onStudy(res.quiz, res.warnings, media.find((x) => sameBase(x.name, m.name) && x.kind === 'video') ?? m);
           } catch (e) {
-            setMessage(`Couldn't open the quiz: ${e instanceof Error ? e.message : e}`);
+            setMessage(`No se pudo abrir el test: ${e instanceof Error ? e.message : e}`);
           }
         },
       });
@@ -516,12 +516,12 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     return rows;
   };
 
-  const packSub = (n: number, size: number, extra = '') => `${n} file${n === 1 ? '' : 's'} · ${formatBytes(size)}${extra}`;
+  const packSub = (n: number, size: number, extra = '') => `${n} archivo${n === 1 ? '' : 's'} · ${formatBytes(size)}${extra}`;
   const zipBtn = (pack: Pack) => (
     <button
       className="icon-btn"
-      aria-label={`Save ${pack.title} as zip`}
-      title="Save the whole pack as one zip"
+      aria-label={`Guardar ${pack.title} como zip`}
+      title="Guardar el pack entero como un zip"
       disabled={!!packBusy}
       onClick={() => void savePackZip(pack)}
     >
@@ -535,10 +535,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} />
         <h1>Chapter Player</h1>
         <div className="spacer" />
-        <button className="icon-btn" onClick={onVRSettings} aria-label="VR viewer settings" title="VR viewer settings">
+        <button className="icon-btn" onClick={onVRSettings} aria-label="Ajustes del visor VR" title="Ajustes del visor VR">
           <Icon name="vr" />
         </button>
-        <button className="icon-btn" onClick={onHelp} aria-label="Help" title="Help">
+        <button className="icon-btn" onClick={onHelp} aria-label="Ayuda" title="Ayuda">
           <Icon name="help" />
         </button>
       </header>
@@ -547,16 +547,16 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       <section className="actions">
         {canPickFolder() && (
           <button className="btn primary" onClick={openFolder}>
-            <Icon name="folder" size={18} /> Open folder
+            <Icon name="folder" size={18} /> Abrir carpeta
           </button>
         )}
         {needsPermission && folder && (
           <button className="btn" onClick={reopenFolder}>
-            <Icon name="refresh" size={18} /> Reopen “{folder.name}”
+            <Icon name="refresh" size={18} /> Volver a abrir «{folder.name}»
           </button>
         )}
         <button className={`btn ${canPickFolder() ? '' : 'primary'}`} onClick={() => fileInput.current?.click()}>
-          <Icon name="file" size={18} /> Open file(s)
+          <Icon name="file" size={18} /> Abrir archivo(s)
         </button>
         <input
           ref={fileInput}
@@ -580,19 +580,19 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
           }}
         />
         <button className="linkish small" onClick={() => anyInput.current?.click()}>
-          .vtt greyed out? Pick any file type
+          ¿Los .vtt salen en gris? Elige «cualquier tipo de archivo»
         </button>
-        {canPickFolder() && <span className="muted small hide-touch">…or drop files anywhere</span>}
+        {canPickFolder() && <span className="muted small hide-touch">…o suelta archivos en cualquier sitio</span>}
       </section>
       )}
       {tab === 'device' && libPacks.length === 0 && !scanning && (
-        <p className="muted small">Files on this phone or computer that you open here are listed below (they aren’t copied into the app). To have them offline with one tap, use “Keep in app”.</p>
+        <p className="muted small">Los archivos de este móvil u ordenador que abras aquí aparecen abajo (no se copian a la app). Para tenerlos sin conexión a un toque, usa «Guardar en la app».</p>
       )}
 
       {message && (
         <div className="notice" role="status">
           <span>{message}</span>
-          <button className="icon-btn" aria-label="Dismiss" onClick={() => setMessage(null)}>
+          <button className="icon-btn" aria-label="Cerrar aviso" onClick={() => setMessage(null)}>
             <Icon name="close" />
           </button>
         </div>
@@ -600,9 +600,9 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       {pending && (
         <div className="notice" role="status">
           <span>
-            Pick “{pending.name}” again to resume at {formatTime(pending.position)}.
+            Vuelve a elegir «{pending.name}» para seguir en {formatTime(pending.position)}.
           </span>
-          <button className="icon-btn" aria-label="Cancel" onClick={() => setPending(null)}>
+          <button className="icon-btn" aria-label="Cancelar" onClick={() => setPending(null)}>
             <Icon name="close" />
           </button>
         </div>
@@ -611,10 +611,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       {tab === 'home' && resumes.length > 0 && (
         <section>
           <h2>
-            Continue
+            Seguir viendo
             {resumes.length > 3 && (
               <button className="linkish small" onClick={() => setAllContinue(!allContinue)}>
-                {allContinue ? 'Show less' : `Show all (${Math.min(30, resumes.length)})`}
+                {allContinue ? 'Ver menos' : `Ver todo (${Math.min(30, resumes.length)})`}
               </button>
             )}
           </h2>
@@ -627,9 +627,9 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                   <button className="row-main" onClick={() => continueItem(r)}>
                     <span className="row-title">{displayTitle(r.name)}</span>
                     <span className="row-sub muted small">
-                      {r.finished ? 'Finished · starts over' : `${formatTime(r.position)} / ${formatTime(r.duration)}`}
+                      {r.finished ? 'Terminado · empieza de nuevo' : `${formatTime(r.position)} / ${formatTime(r.duration)}`}
                       {r.chapterTitle && !r.finished ? ` · ${r.chapterTitle}` : ''}
-                      {!avail && <em className="pick-again"> · Pick the file again to resume</em>}
+                      {!avail && <em className="pick-again"> · Vuelve a elegir el archivo para seguir</em>}
                     </span>
                     <span className="progress">
                       <span style={{ width: `${pct}%` }} />
@@ -637,8 +637,8 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                   </button>
                   <button
                     className="icon-btn"
-                    aria-label={`Remove ${r.name} from Continue`}
-                    title="Remove from list"
+                    aria-label={`Quitar ${r.name} de Seguir viendo`}
+                    title="Quitar de la lista"
                     onClick={async () => {
                       await deleteResume(r.key);
                       await refresh();
@@ -655,7 +655,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
 
       {tab === 'device' && looseQuizzes.length > 0 && (
         <section>
-          <h2>Study</h2>
+          <h2>Estudiar</h2>
           <ul className="list">
             {looseQuizzes.map((q) => {
               const media = mediaForQuiz(q);
@@ -666,10 +666,10 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                       <Icon name="quiz" size={16} /> {q.title}
                     </span>
                     <span className="row-sub muted small">
-                      {q.itemCount} questions{media ? ' · video available' : ' · works without the video'}
+                      {q.itemCount} questions{media ? ' · vídeo disponible' : ' · funciona sin el vídeo'}
                     </span>
                   </button>
-                  <button className="icon-btn" aria-label={`Remove quiz ${q.title}`} title="Remove quiz" onClick={() => void removeQuiz(q)}>
+                  <button className="icon-btn" aria-label={`Quitar el test ${q.title}`} title="Quitar test" onClick={() => void removeQuiz(q)}>
                     <Icon name="trash" />
                   </button>
                 </li>
@@ -682,11 +682,11 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       {tab === 'device' && (libPacks.length > 0 || scanning) && (
         <section>
           <h2>
-            Opened {scanning && <span className="muted small">scanning…</span>}
+            Abiertos {scanning && <span className="muted small">buscando…</span>}
             {folder && !scanning && (
               <>
                 <button className="linkish small" onClick={() => scan(folder)}>
-                  Rescan
+                  Volver a buscar
                 </button>
                 <button
                   className="linkish small"
@@ -697,7 +697,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                     setLibraryDocs([]);
                   }}
                 >
-                  Forget folder
+                  Olvidar carpeta
                 </button>
               </>
             )}
@@ -730,7 +730,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                 sub={packSub(
                   pack.media.length + pack.docs.length,
                   size,
-                  [totalsLine(durations, pack.media), keptAll ? 'kept in app' : 'not kept: open it again from the file next time'].filter(Boolean).map((x) => ` · ${x}`).join(''),
+                  [totalsLine(durations, pack.media), keptAll ? 'guardado en la app' : 'sin guardar: la próxima vez vuelve a abrirlo desde el archivo'].filter(Boolean).map((x) => ` · ${x}`).join(''),
                 )}
                 rows={rows}
                 progress={busy?.what === 'keep' ? busy.p : null}
@@ -741,9 +741,9 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                         className="btn small-btn"
                         disabled={!!packBusy}
                         onClick={() => void keepLibraryPack(pack)}
-                        title="Copy everything in this pack into app storage, so it opens with one tap, offline too"
+                        title="Copia todo el pack al almacenamiento de la app, para abrirlo a un toque, también sin conexión"
                       >
-                        {busy?.what === 'keep' ? `${Math.round(busy.p * 100)}%` : 'Keep in app'}
+                        {busy?.what === 'keep' ? `${Math.round(busy.p * 100)}%` : 'Guardar en la app'}
                       </button>
                     )}
                     {pack.media.length > 0 && zipBtn(pack)}
@@ -760,12 +760,12 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
           <div className="subtabs" role="tablist">
             {(['kept', 'online'] as const).map((v) => (
               <button key={v} role="tab" aria-selected={sub === v} className={sub === v ? 'on' : ''} onClick={() => setSub(v)}>
-                {v === 'kept' ? 'Kept in app' : 'Online'}
+                {v === 'kept' ? 'Guardado en la app' : 'En línea'}
               </button>
             ))}
           </div>
           <div className="home-tools">
-            <div className="chips" role="group" aria-label="Show">
+            <div className="chips" role="group" aria-label="Mostrar">
               {FILTERS.map(({ f, label }) => (
                 <button key={f} className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                   {label}
@@ -773,7 +773,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
               ))}
             </div>
             {sub === 'kept' && (
-              <select className="sort-select" aria-label="Sort packs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+              <select className="sort-select" aria-label="Ordenar packs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                 {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
                   <option key={k} value={k}>
                     {SORT_LABEL[k]}
@@ -788,8 +788,8 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         <input
           className="search-box"
           type="search"
-          placeholder="Search packs and files"
-          aria-label="Search packs and files"
+          placeholder="Buscar packs y archivos"
+          aria-label="Buscar packs y archivos"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoCapitalize="off"
@@ -818,18 +818,18 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
       {((tab === 'home' && sub === 'kept') || (tab === 'search' && query.trim() !== '' && shownKept.length > 0)) && (
       <section>
         <h2 className={tab === 'home' ? 'bare-h2' : ''}>
-          {tab === 'search' && 'Kept in app'}
+          {tab === 'search' && 'Guardado en la app'}
           {tab === 'home' && imported.length > 0 && (
             <button className="linkish small" onClick={() => void removeAllKept()}>
-              Delete all
+              Borrar todo
             </button>
           )}
         </h2>
-        {tab === 'home' && allKeptMedia.length > 0 && <p className="muted small">All kept: {totalsLine(durations, allKeptMedia)}</p>}
+        {tab === 'home' && allKeptMedia.length > 0 && <p className="muted small">Todo lo guardado: {totalsLine(durations, allKeptMedia)}</p>}
         {imported.length === 0 ? (
           <p className="muted small">
-            Nothing kept yet. Use “Keep in app” on a pack to copy it (video, audio, text, quiz) into app storage, so it opens with
-            one tap, even offline and after iOS closes the app.
+            Aún no has guardado nada. Usa «Guardar en la app» en un pack para copiarlo (vídeo, audio, texto, test) al almacenamiento de la app y abrirlo a un toque,
+            incluso sin conexión y después de que iOS cierre la app.
           </p>
         ) : (
           shownKept.map((pack) => {
@@ -840,12 +840,12 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
             const asPack: Pack = {
               key: `kept:${pack.title}`,
               title: pack.title,
-              folder: pack.title === 'Kept files' ? '' : pack.title,
+              folder: pack.title === 'Archivos guardados' ? '' : pack.title,
               media: media.map(importedToMedia),
               docs: docs.map(importedToDoc),
             };
             const trash = (it: ImportedItem) => (
-              <button className="icon-btn" aria-label={`Delete ${it.name} from app storage`} title="Delete this file" onClick={() => void removeImported(it)}>
+              <button className="icon-btn" aria-label={`Borrar ${it.name} del almacenamiento de la app`} title="Borrar este archivo" onClick={() => void removeImported(it)}>
                 <Icon name="trash" />
               </button>
             );
@@ -872,7 +872,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                 sub={[
                   packSub(pack.items.length, size),
                   totalsLine(durations, media.map(importedToMedia)),
-                  (sort === 'most' || sort === 'least') && tab === 'home' ? `${spent(packTimes[pack.title] ?? 0)} spent` : '',
+                  (sort === 'most' || sort === 'least') && tab === 'home' ? `${spent(packTimes[pack.title] ?? 0)} dedicados` : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -884,8 +884,8 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                     {media.length > 0 && zipBtn(asPack)}
                     <button
                       className="icon-btn"
-                      aria-label={`Delete the pack ${pack.title}`}
-                      title="Delete the whole pack from app storage"
+                      aria-label={`Borrar el pack ${pack.title}`}
+                      title="Borrar el pack entero del almacenamiento de la app"
                       onClick={() => void removeKeptPack(pack.title, pack.items, packQuizzes)}
                     >
                       <Icon name="trash" />
@@ -897,22 +897,22 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
           })
         )}
         {tab === 'home' && imported.length > 0 && filter !== 'all' && !shownKept.some((p) => p.items.some((i) => passesFilter(keptType(i), filter))) && (
-          <p className="muted small">No {FILTERS.find((x) => x.f === filter)!.label.toLowerCase()} kept yet.</p>
+          <p className="muted small">Todavía no has guardado {FILTERS.find((x) => x.f === filter)!.label.toLowerCase()}.</p>
         )}
         {tab === 'home' && (
         <p className="muted small">
-          {estimate ? `Storage used ${formatBytes(estimate.usage)} (kept files ${formatBytes(estimate.kept)}) · free about ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ''}
-          {backend ? ` · stored as ${BACKEND_LABEL[backend]}` : ''}{' '}
+          {estimate ? `Espacio usado ${formatBytes(estimate.usage)} (archivos guardados ${formatBytes(estimate.kept)}) · libre unos ${formatBytes(Math.max(0, estimate.quota - estimate.usage))}` : ''}
+          {backend ? ` · guardado como ${BACKEND_LABEL[backend]}` : ''}{' '}
           {estimate && estimate.leftovers + estimate.remoteCache > 1e6 && (
             <>
-              · {formatBytes(estimate.leftovers + estimate.remoteCache)} left over from unfinished downloads or files opened online{' '}
+              · {formatBytes(estimate.leftovers + estimate.remoteCache)} sobrantes de descargas sin terminar o de archivos abiertos en línea{' '}
               <button className="linkish small" disabled={cleaning || packBusy !== null} onClick={() => void cleanUp()}>
-                {cleaning ? 'Cleaning…' : 'Clean up'}
+                {cleaning ? 'Limpiando…' : 'Limpiar'}
               </button>{' '}
             </>
           )}
-          <button className="linkish small" onClick={async () => setMessage((await requestPersist()) ? 'Storage is persistent: the browser won’t clear it automatically.' : 'The browser didn’t grant persistent storage (it may still keep your files; installing the app helps).')}>
-            Check persistence
+          <button className="linkish small" onClick={async () => setMessage((await requestPersist()) ? 'El almacenamiento es persistente: el navegador no lo borrará por su cuenta.' : 'El navegador no ha concedido almacenamiento persistente (puede que conserve tus archivos igualmente; instalar la app ayuda).')}>
+            Comprobar persistencia
           </button>
         </p>
         )}

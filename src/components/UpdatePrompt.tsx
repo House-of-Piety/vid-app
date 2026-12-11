@@ -32,19 +32,19 @@ export function UpdatePrompt() {
   if (need)
     return (
       <div className="update-bar" role="status">
-        <span>Update available</span>
+        <span>Hay una actualización</span>
         <button className="btn primary" onClick={() => void update.current?.(true)}>
-          Reload
+          Recargar
         </button>
         <button className="btn" onClick={() => setNeed(false)}>
-          Later
+          Más tarde
         </button>
       </div>
     );
   if (offlineReady)
     return (
       <div className="update-bar" role="status">
-        <span>Ready to work offline</span>
+        <span>Lista para funcionar sin conexión</span>
       </div>
     );
   return null;

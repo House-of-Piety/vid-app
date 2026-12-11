@@ -41,7 +41,7 @@ describe('readZip (zips written by Python zipfile)', () => {
   });
 
   it('rejects a file that is not a zip', async () => {
-    await expect(readZip(asFile('sample.mp3'))).rejects.toThrow('Not a zip');
+    await expect(readZip(asFile('sample.mp3'))).rejects.toThrow('No es un archivo zip');
   });
 });
 

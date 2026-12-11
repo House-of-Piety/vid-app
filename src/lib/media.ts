@@ -99,15 +99,15 @@ export function playabilityProblem(name: string): string | null {
   const ext = extOf(name);
   if (typeof document === 'undefined') return null;
   const ios = isIOS();
-  const label = ext.toUpperCase() || 'this file type';
-  if (ios && ['mkv', 'webm', 'ogg', 'oga', 'ogv', 'opus'].includes(ext)) return `iPhone can't play ${label} files.`;
+  const label = ext.toUpperCase() || 'este tipo de archivo';
+  if (ios && ['mkv', 'webm', 'ogg', 'oga', 'ogv', 'opus'].includes(ext)) return `El iPhone no puede reproducir archivos ${label}.`;
   const mime = mimeOf(name);
-  if (!mime) return `Unknown file type (${label}).`;
+  if (!mime) return `Tipo de archivo desconocido (${label}).`;
   probe ??= document.createElement('video');
   if (probe.canPlayType(mime) === '') {
     // Chrome plays many MKV files even though canPlayType says no; let it try.
     if (ext === 'mkv' && !ios) return null;
-    return `${ios ? 'iPhone' : 'This browser'} can't play ${label} files.`;
+    return `${ios ? 'El iPhone' : 'Este navegador'} no puede reproducir archivos ${label}.`;
   }
   return null;
 }
@@ -187,7 +187,7 @@ export function formatBytes(n: number): string {
     n /= 1024;
     i++;
   }
-  return `${n.toFixed(n < 10 && i > 0 ? 1 : 0)} ${u[i]}`;
+  return `${n.toFixed(n < 10 && i > 0 ? 1 : 0).replace('.', ',')} ${u[i]}`; // Spanish decimal comma
 }
 
 export const isQuizName = (name: string) => name.toLowerCase().endsWith('.quiz.json');
@@ -221,14 +221,14 @@ export const isJunkName = (name: string) => /^(\._|\.DS_Store$|Thumbs\.db$|deskt
 export function kindLabel(name: string): string {
   const e = extOf(name);
   if (e === 'pdf') return 'PDF';
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'svg', 'bmp'].includes(e)) return 'Image';
-  if (['doc', 'docx', 'odt', 'rtf'].includes(e)) return 'Word document';
-  if (['ppt', 'pptx', 'odp', 'key'].includes(e)) return 'Slides';
-  if (['xls', 'xlsx', 'ods', 'csv'].includes(e)) return 'Spreadsheet';
-  if (['txt', 'md'].includes(e)) return 'Text';
-  if (['html', 'htm'].includes(e)) return 'Web page';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'svg', 'bmp'].includes(e)) return 'Imagen';
+  if (['doc', 'docx', 'odt', 'rtf'].includes(e)) return 'Documento de Word';
+  if (['ppt', 'pptx', 'odp', 'key'].includes(e)) return 'Diapositivas';
+  if (['xls', 'xlsx', 'ods', 'csv'].includes(e)) return 'Hoja de cálculo';
+  if (['txt', 'md'].includes(e)) return 'Texto';
+  if (['html', 'htm'].includes(e)) return 'Página web';
   if (MEDIA_EXTS.includes(e)) return e.toUpperCase();
-  return e ? e.toUpperCase() + ' file' : 'File';
+  return e ? 'Archivo ' + e.toUpperCase() : 'Archivo';
 }
 export const isImageName = (name: string) => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(name);
 export const isTextName = (name: string) => /\.(txt|md|csv)$/i.test(name);

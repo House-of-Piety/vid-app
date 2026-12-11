@@ -117,8 +117,8 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
   async function connect() {
     if (!form) return;
     const c = { repo: form.repo.trim(), token: form.token.trim() };
-    if (!validRepo(c.repo)) return setError('Enter the repo as owner/name, e.g. House-of-Piety/Remote.');
-    if (!c.token) return setError('Paste the token.');
+    if (!validRepo(c.repo)) return setError('Escribe el repo como propietario/nombre, p. ej. House-of-Piety/Remote.');
+    if (!c.token) return setError('Pega el token.');
     setLoading(true);
     setError(null);
     try {
@@ -135,7 +135,7 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
   }
 
   async function disconnect() {
-    if (!confirm('Disconnect the repo and delete the token from this device? Packs you kept stay in Kept in app.')) return;
+    if (!confirm('¿Desconectar el repo y borrar el token de este dispositivo? Los packs que guardaste siguen en Guardado en la app.')) return;
     await saveRemoteConfig(null);
     setCfg(null);
     setPacks(null);
@@ -145,16 +145,16 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
   /** Old-style zip pack: download the whole zip into Kept in app. */
   async function getZip(pack: RemotePack) {
     if (!cfg) return;
-    setBusy({ key: pack.path, label: 'Downloading', p: 0 });
+    setBusy({ key: pack.path, label: 'Descargando', p: 0 });
     try {
-      const zip = await downloadPack(cfg, pack, (p) => setBusy({ key: pack.path, label: 'Downloading', p }));
-      setBusy({ key: pack.path, label: 'Saving', p: 0 });
-      const n = await keepZip(zip, (p) => setBusy({ key: pack.path, label: 'Saving', p }));
+      const zip = await downloadPack(cfg, pack, (p) => setBusy({ key: pack.path, label: 'Descargando', p }));
+      setBusy({ key: pack.path, label: 'Guardando', p: 0 });
+      const n = await keepZip(zip, (p) => setBusy({ key: pack.path, label: 'Guardando', p }));
       await markDownloaded(pack);
       setDone(await loadDownloaded());
-      onMessage(`“${pack.name}” downloaded: ${n === 1 ? '1 file' : `${n} files`} now in Kept in app (works offline).`);
+      onMessage(`«${pack.name}» descargado: ${n === 1 ? '1 archivo' : `${n} archivos`} ya en Guardado en la app (funciona sin conexión).`);
     } catch (e) {
-      onMessage(`Couldn’t download “${pack.name}”: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo descargar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
     } finally {
       await clearRemoteTemp();
       setBusy(null);
@@ -176,14 +176,14 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
   return (
     <section>
       <h2 className={bare ? 'bare-h2' : ''}>
-        {!bare && 'Online packs'}
+        {!bare && 'Packs en línea'}
         {cfg && (
           <>
             <button className="linkish small" onClick={() => void refresh()} disabled={loading || !!busy}>
-              {loading ? 'Loading…' : 'Refresh'}
+              {loading ? 'Cargando…' : 'Actualizar'}
             </button>
             <button className="linkish small" onClick={() => void disconnect()} disabled={!!busy}>
-              Disconnect
+              Desconectar
             </button>
           </>
         )}
@@ -191,9 +191,9 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
 
       {!cfg && !form && (
         <p className="muted small">
-          Browse and download study packs from your private GitHub repo.{' '}
+          Explora y descarga packs de estudio de tu repo privado de GitHub.{' '}
           <button className="linkish small" onClick={() => setForm({ repo: 'House-of-Piety/Remote', token: '' })}>
-            Connect a repo
+            Conectar un repo
           </button>
         </p>
       )}
@@ -207,11 +207,11 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
           }}
         >
           <label>
-            <span className="small muted">Repo (owner/name)</span>
+            <span className="small muted">Repo (propietario/nombre)</span>
             <input value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           </label>
           <label>
-            <span className="small muted">Access token (fine-grained, Contents: Read-only, only this repo)</span>
+            <span className="small muted">Token de acceso (fine-grained, Contents: Read-only, solo este repo)</span>
             <input
               type="password"
               value={form.token}
@@ -222,13 +222,13 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
               spellCheck={false}
             />
           </label>
-          <p className="muted small">The token is stored only on this device and is sent only to api.github.com. The app never uploads anything.</p>
+          <p className="muted small">El token se guarda solo en este dispositivo y solo se envía a api.github.com. La app nunca sube nada.</p>
           <div className="actions">
             <button className="btn primary" type="submit" disabled={loading}>
-              {loading ? 'Checking…' : 'Connect'}
+              {loading ? 'Comprobando…' : 'Conectar'}
             </button>
             <button className="btn" type="button" onClick={() => (setForm(null), setError(null))}>
-              Cancel
+              Cancelar
             </button>
           </div>
         </form>
@@ -236,9 +236,9 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
 
       {error && <p className="remote-error small">{error}</p>}
 
-      {cfg && packs && packs.length === 0 && <p className="muted small">No packs in {cfg.repo} yet.</p>}
-      {cfg && packs && packs.length > 0 && byFolder.length === 0 && query.trim() && <p className="muted small">No online pack matches “{query.trim()}”.</p>}
-      {cfg && !packs && !loading && !error && <p className="muted small">Connected to {cfg.repo}. Tap Refresh to list the packs.</p>}
+      {cfg && packs && packs.length === 0 && <p className="muted small">Todavía no hay packs en {cfg.repo}.</p>}
+      {cfg && packs && packs.length > 0 && byFolder.length === 0 && query.trim() && <p className="muted small">Ningún pack en línea coincide con «{query.trim()}».</p>}
+      {cfg && !packs && !loading && !error && <p className="muted small">Conectado a {cfg.repo}. Toca Actualizar para ver los packs.</p>}
 
       {cfg &&
         byFolder.map(([folder, list]) => (
@@ -290,9 +290,9 @@ function ZipPack({ pack, got, busy, onGet }: { pack: RemotePack; got?: string; b
             <Icon name="cloud" size={16} /> {pack.name.replace(/\.zip$/i, '')}
           </span>
           <span className="row-sub muted small">
-            ZIP pack · {formatBytes(pack.size)}
-            {pack.parts.length > 1 ? ` · ${pack.parts.length} parts` : ''}
-            {got ? (got === pack.version ? ' · downloaded' : ' · updated since you downloaded it') : ' · download it to see what’s inside'}
+            Pack ZIP · {formatBytes(pack.size)}
+            {pack.parts.length > 1 ? ` · ${pack.parts.length} partes` : ''}
+            {got ? (got === pack.version ? ' · descargado' : ' · actualizado desde que lo descargaste') : ' · descárgalo para ver qué contiene'}
           </span>
           {b && (
             <span className="progress">
@@ -300,8 +300,8 @@ function ZipPack({ pack, got, busy, onGet }: { pack: RemotePack; got?: string; b
             </span>
           )}
         </div>
-        <button className="btn small-btn" disabled={!!busy} onClick={onGet} title="Download into Kept in app (works offline afterwards)">
-          {b ? `${b.label} ${Math.round(b.p * 100)}%` : got === pack.version ? 'Download again' : 'Download'}
+        <button className="btn small-btn" disabled={!!busy} onClick={onGet} title="Descargar en Guardado en la app (luego funciona sin conexión)">
+          {b ? `${b.label} ${Math.round(b.p * 100)}%` : got === pack.version ? 'Descargar de nuevo' : 'Descargar'}
         </button>
       </li>
     </ul>
@@ -369,10 +369,10 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     if (k) return onOpen(importedToMedia(k));
     const n = named.find((x) => x.get === m.getFile)!;
     try {
-      await fetchOne(n, `Opening ${m.ext.toUpperCase()}`);
+      await fetchOne(n, `Abriendo ${m.ext.toUpperCase()}`);
       onOpen(m);
     } catch (e) {
-      onMessage(`Couldn’t open “${m.name}”: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo abrir «${m.name}»: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -380,22 +380,22 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     const k = keptDoc(d.name, d.folder);
     if (k) return onOpenDoc(importedToDoc(k));
     try {
-      await fetchOne(d, 'Opening');
+      await fetchOne(d, 'Abriendo');
       onOpenDoc(d);
     } catch (e) {
-      onMessage(`Couldn’t open “${d.name}”: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo abrir «${d.name}»: ${e instanceof Error ? e.message : e}`);
     }
   }
 
   async function openQuiz(q: NamedFile) {
     try {
-      const res = await cacheQuiz(await (await fetchOne(q, 'Opening')).text());
+      const res = await cacheQuiz(await (await fetchOne(q, 'Abriendo')).text());
       await onQuizzesChanged();
       const m = media.find((x) => x.kind === 'video' && x.getQuizJson === q.get) ?? media.find((x) => x.getQuizJson === q.get);
       const k = m && keptMedia(m.name, m.folder);
       onStudy(res.quiz, res.warnings, k ? importedToMedia(k) : m);
     } catch (e) {
-      onMessage(`Couldn’t open the quiz: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo abrir el test: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -413,16 +413,16 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
   /** The pack as one zip file, saved to the device (Files / Downloads), not into the app. */
   async function saveZip() {
     if (!pack.zip) return;
-    setBusy({ key: pack.path, label: 'Downloading zip', p: 0 });
+    setBusy({ key: pack.path, label: 'Descargando el zip', p: 0 });
     try {
       const file = await downloadPack(cfg, { ...pack, kind: 'zip', name: pack.zip.name, size: pack.zip.size, parts: pack.zip.parts }, (p) =>
-        setBusy({ key: pack.path, label: 'Downloading zip', p }),
+        setBusy({ key: pack.path, label: 'Descargando el zip', p }),
       );
       const r = await saveFile(file);
-      if (r === 'downloaded') onMessage(`“${file.name}” downloaded.`);
-      else if (r === 'saved') onMessage(`Saved “${file.name}”.`);
+      if (r === 'downloaded') onMessage(`«${file.name}» descargado.`);
+      else if (r === 'saved') onMessage(`«${file.name}» guardado.`);
     } catch (e) {
-      onMessage(`Couldn’t download the zip: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo descargar el zip: ${e instanceof Error ? e.message : e}`);
     } finally {
       await clearRemoteTemp();
       setBusy(null);
@@ -430,17 +430,17 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
   }
 
   async function keepAll() {
-    setBusy({ key: pack.path, label: 'Downloading', p: 0 });
+    setBusy({ key: pack.path, label: 'Descargando', p: 0 });
     try {
-      await prefetch(named, 'Downloading');
+      await prefetch(named, 'Descargando');
       for (const q of quizFiles) await cacheQuiz(await (await q.get()).text()).catch(() => undefined);
-      setBusy({ key: pack.path, label: 'Saving', p: 0 });
-      await keepPack(media, docs, (p) => setBusy({ key: pack.path, label: 'Saving', p }));
+      setBusy({ key: pack.path, label: 'Guardando', p: 0 });
+      await keepPack(media, docs, (p) => setBusy({ key: pack.path, label: 'Guardando', p }));
       await onKeptVersions(pack.files);
       await onQuizzesChanged();
-      onMessage(`“${pack.name}” is kept in the app (works offline).`);
+      onMessage(`«${pack.name}» guardado en la app (funciona sin conexión).`);
     } catch (e) {
-      onMessage(`Couldn’t keep “${pack.name}”: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo guardar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
     } finally {
       setBusy(null);
     }
@@ -449,10 +449,10 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
   /** Only the new / changed files: media and documents replaced, sidecars swapped inside the kept media. */
   async function update() {
     const files = named.filter((n) => changed.includes(fileOf.get(n)!));
-    setBusy({ key: pack.path, label: 'Downloading', p: 0 });
+    setBusy({ key: pack.path, label: 'Descargando', p: 0 });
     try {
-      await prefetch(files, 'Downloading');
-      setBusy({ key: pack.path, label: 'Updating', p: 0.5 });
+      await prefetch(files, 'Descargando');
+      setBusy({ key: pack.path, label: 'Actualizando', p: 0.5 });
       const pdfOf = matchPdfs(named);
       const newMedia: MediaItem[] = [];
       const newDocs: NamedFile[] = [];
@@ -487,12 +487,12 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
           if (belongs) await replaceSidecars(k, [{ role, file: await n.get() }]);
         }
       }
-      if (newMedia.length || newDocs.length) await keepPack(newMedia, newDocs, (p) => setBusy({ key: pack.path, label: 'Updating', p: 0.5 + p / 2 }));
+      if (newMedia.length || newDocs.length) await keepPack(newMedia, newDocs, (p) => setBusy({ key: pack.path, label: 'Actualizando', p: 0.5 + p / 2 }));
       await onKeptVersions(pack.files);
       await onQuizzesChanged();
-      onMessage(`“${pack.name}” updated: ${files.map((f) => f.name).join(', ')}.`);
+      onMessage(`«${pack.name}» actualizado: ${files.map((f) => f.name).join(', ')}.`);
     } catch (e) {
-      onMessage(`Couldn’t update “${pack.name}”: ${e instanceof Error ? e.message : e}`);
+      onMessage(`No se pudo actualizar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
     } finally {
       setBusy(null);
     }
@@ -500,9 +500,9 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
 
   const status = (n: NamedFile, keptItem: ImportedItem | undefined) => {
     const f = fileOf.get(n)!;
-    if (changed.includes(f)) return keptItem ? 'update available' : 'new';
-    if (keptItem) return 'kept';
-    return isFetched(f) ? 'downloaded for now' : 'online';
+    if (changed.includes(f)) return keptItem ? 'actualización disponible' : 'nuevo';
+    if (keptItem) return 'guardado';
+    return isFetched(f) ? 'descargado por ahora' : 'en línea';
   };
 
   const durations = useDurations(media.map((m) => ({ name: m.name, size: m.size, kind: m.kind === 'video' ? 'video' : 'audio' })));
@@ -527,7 +527,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
           key: `s:${d.folder}/${d.name}`,
           type: 'source',
           title: displayTitle(d.name),
-          detail: `${marked ? 'All the source material in one PDF, marked where the script uses it' : kindLabel(d.name)} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name, d.folder))}`,
+          detail: `${marked ? 'Todo el material de origen en un PDF, marcado donde lo usa el guion' : kindLabel(d.name)} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name, d.folder))}`,
           onOpen: busy ? undefined : () => void openDoc(d),
           source: true,
           first: marked,
@@ -537,7 +537,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
         key: `d:${d.name}`,
         type: pdf ? 'pdf' : 'practice',
         title: displayTitle(d.name),
-        detail: `${pdf ? 'PDF' : 'Practice page (HTML)'} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name, d.folder))}`,
+        detail: `${pdf ? 'PDF' : 'Página de práctica (HTML)'} · ${formatBytes(d.size)} · ${status(d, keptDoc(d.name, d.folder))}`,
         onOpen: busy ? undefined : () => void openDoc(d),
       };
     }),
@@ -546,7 +546,7 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
         key: `q:${q.name}`,
         type: 'quiz',
         title: displayTitle(baseOf(q.name)),
-        detail: `Quiz · ${formatBytes(q.size)}${changed.includes(fileOf.get(q)!) ? ' · update available' : ''}`,
+        detail: `Test · ${formatBytes(q.size)}${changed.includes(fileOf.get(q)!) ? ' · actualización disponible' : ''}`,
         onOpen: busy ? undefined : () => void openQuiz(q),
       }),
     ),
@@ -557,8 +557,8 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
     <PackView
       title={pack.name}
       icon="cloud"
-      sub={`${pack.files.length} files · ${formatBytes(pack.size)}${totals ? ` · ${totals}` : ''} · ${
-        changed.length ? `${changed.length} update${changed.length === 1 ? '' : 's'}` : keptAll ? 'kept in app' : isKept ? 'partly kept' : 'online: tap a file to open it without keeping'
+      sub={`${pack.files.length} archivos · ${formatBytes(pack.size)}${totals ? ` · ${totals}` : ''} · ${
+        changed.length ? `${changed.length} actualizaci${changed.length === 1 ? 'ón' : 'ones'}` : keptAll ? 'guardado en la app' : isKept ? 'guardado en parte' : 'en línea: toca un archivo para abrirlo sin guardarlo'
       }${b ? ` · ${b.label} ${Math.round(b.p * 100)}%` : ''}`}
       rows={rows}
       filter={filter}
@@ -567,8 +567,8 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
       actions={
         <>
           {changed.length > 0 && (
-            <button className="btn small-btn primary" disabled={!!busy} onClick={() => void update()} title={`Download only: ${changed.map((f) => f.name).join(', ')}`}>
-              Update ({changed.length})
+            <button className="btn small-btn primary" disabled={!!busy} onClick={() => void update()} title={`Descargar solo: ${changed.map((f) => f.name).join(', ')}`}>
+              Actualizar ({changed.length})
             </button>
           )}
           {pack.zip && (
@@ -576,15 +576,15 @@ function FolderPack({ cfg, pack, kept, versions, busy, setBusy, keepPack, onKept
               className="icon-btn"
               disabled={!!busy}
               onClick={() => void saveZip()}
-              aria-label={`Download ${pack.zip.name}`}
-              title={`Download the whole pack as one zip to this device (${formatBytes(pack.zip.size)})`}
+              aria-label={`Descargar ${pack.zip.name}`}
+              title={`Descargar el pack entero como un zip en este dispositivo (${formatBytes(pack.zip.size)})`}
             >
               <Icon name="download" />
             </button>
           )}
           {!keptAll && !changed.length && (
-            <button className="btn small-btn" disabled={!!busy} onClick={() => void keepAll()} title="Download everything into Kept in app (works offline afterwards)">
-              Keep in app
+            <button className="btn small-btn" disabled={!!busy} onClick={() => void keepAll()} title="Descargar todo en Guardado en la app (luego funciona sin conexión)">
+              Guardar en la app
             </button>
           )}
         </>

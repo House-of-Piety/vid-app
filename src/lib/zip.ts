@@ -48,16 +48,16 @@ export async function readZip(blob: Blob): Promise<ZipEntry[]> {
       break;
     }
   }
-  if (eocd < 0) throw new Error('Not a zip file.');
+  if (eocd < 0) throw new Error('No es un archivo zip.');
   let count = tail.getUint16(eocd + 10, true);
   let cdSize = tail.getUint32(eocd + 12, true);
   let cdOffset = tail.getUint32(eocd + 16, true);
   if (count === 0xffff || cdSize === MAX32 || cdOffset === MAX32) {
     const loc = eocd - 20;
-    if (loc < 0 || tail.getUint32(loc, true) !== SIG_LOC64) throw new Error('Broken ZIP64 archive.');
+    if (loc < 0 || tail.getUint32(loc, true) !== SIG_LOC64) throw new Error('Archivo ZIP64 dañado.');
     const e64Offset = u64(tail, loc + 8);
     const e64 = await bytes(blob, e64Offset, e64Offset + 56);
-    if (e64.getUint32(0, true) !== SIG_EOCD64) throw new Error('Broken ZIP64 archive.');
+    if (e64.getUint32(0, true) !== SIG_EOCD64) throw new Error('Archivo ZIP64 dañado.');
     count = u64(e64, 32);
     cdSize = u64(e64, 40);
     cdOffset = u64(e64, 48);
@@ -67,7 +67,7 @@ export async function readZip(blob: Blob): Promise<ZipEntry[]> {
   const utf8 = new TextDecoder('utf-8');
   let p = 0;
   for (let n = 0; n < count; n++) {
-    if (cd.getUint32(p, true) !== SIG_CEN) throw new Error('Broken zip directory.');
+    if (cd.getUint32(p, true) !== SIG_CEN) throw new Error('Directorio del zip dañado.');
     const method = cd.getUint16(p + 10, true);
     const crc = cd.getUint32(p + 16, true);
     let compressedSize = cd.getUint32(p + 20, true);
@@ -102,17 +102,17 @@ export async function readZip(blob: Blob): Promise<ZipEntry[]> {
 /** The entry's data as a File (name = last path segment). */
 export async function zipEntryFile(blob: Blob, e: ZipEntry, type = ''): Promise<File> {
   const loc = await bytes(blob, e.offset, e.offset + 30);
-  if (loc.getUint32(0, true) !== SIG_LOC) throw new Error(`Broken zip entry “${e.name}”.`);
+  if (loc.getUint32(0, true) !== SIG_LOC) throw new Error(`Entrada del zip dañada: «${e.name}».`);
   const start = e.offset + 30 + loc.getUint16(26, true) + loc.getUint16(28, true);
   const raw = blob.slice(start, start + e.compressedSize);
   const name = e.name.split('/').pop()!;
   if (e.method === 0) return new File([raw], name, { type });
   if (e.method === 8) {
-    if (typeof DecompressionStream === 'undefined') throw new Error('This browser can’t unpack compressed zip entries. Make the zip without compression.');
+    if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador no puede descomprimir entradas comprimidas del zip. Haz el zip sin compresión.');
     const out = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
     return new File([out], name, { type });
   }
-  throw new Error(`“${e.name}” uses an unsupported zip compression (method ${e.method}).`);
+  throw new Error(`«${e.name}» usa una compresión de zip no compatible (método ${e.method}).`);
 }
 
 // ---------------------------------------------------------------- writing

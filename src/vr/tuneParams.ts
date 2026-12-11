@@ -12,12 +12,12 @@ export interface TuneParam {
 const sign = (v: number, d = 1) => `${v > 0 ? '+' : ''}${v.toFixed(d)}`;
 
 export const TUNE_PARAMS: TuneParam[] = [
-  { key: 'ipdOffsetMm', label: 'Lens spacing (IPD)', min: -5, max: 5, step: 0.5, format: (v) => `${sign(v)} mm` },
-  { key: 'verticalOffsetMm', label: 'Vertical offset', min: -8, max: 8, step: 0.5, format: (v) => `${sign(v)} mm` },
-  { key: 'distortionScale', label: 'Distortion strength', min: 0, max: 1.5, step: 0.05, format: (v) => `${Math.round(v * 100)} %` },
-  { key: 'zoom', label: 'Field of view / zoom', min: 0.6, max: 1.4, step: 0.05, format: (v) => `${v.toFixed(2)}×` },
-  { key: 'screenWidthM', label: 'Virtual screen size', min: 0.5, max: 12, step: 0.1, format: (v) => `${v.toFixed(1)} m wide` },
-  { key: 'screenDistanceM', label: 'Virtual screen distance', min: 0.8, max: 8, step: 0.1, format: (v) => `${v.toFixed(1)} m` },
+  { key: 'ipdOffsetMm', label: 'Separación de lentes (DIP)', min: -5, max: 5, step: 0.5, format: (v) => `${sign(v)} mm` },
+  { key: 'verticalOffsetMm', label: 'Desplazamiento vertical', min: -8, max: 8, step: 0.5, format: (v) => `${sign(v)} mm` },
+  { key: 'distortionScale', label: 'Intensidad de la distorsión', min: 0, max: 1.5, step: 0.05, format: (v) => `${Math.round(v * 100)} %` },
+  { key: 'zoom', label: 'Campo de visión / zoom', min: 0.6, max: 1.4, step: 0.05, format: (v) => `${v.toFixed(2).replace('.', ',')}×` },
+  { key: 'screenWidthM', label: 'Tamaño de la pantalla virtual', min: 0.5, max: 12, step: 0.1, format: (v) => `${v.toFixed(1).replace('.', ',')} m de ancho` },
+  { key: 'screenDistanceM', label: 'Distancia de la pantalla virtual', min: 0.8, max: 8, step: 0.1, format: (v) => `${v.toFixed(1).replace('.', ',')} m` },
 ];
 
 export function stepTune(t: FineTune, p: TuneParam, dir: 1 | -1): FineTune {

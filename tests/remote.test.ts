@@ -130,6 +130,6 @@ describe.skipIf(!token)('GitHub repo (live)', () => {
   });
 
   it('a bad token gives a clear message', async () => {
-    await expect(listPacks({ ...cfg, token: 'nope' })).rejects.toThrow(/didn’t accept the token/);
+    await expect(listPacks({ ...cfg, token: 'nope' })).rejects.toThrow(/no ha aceptado el token/);
   });
 });

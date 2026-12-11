@@ -129,7 +129,7 @@ export class StereoRenderer {
     // ?vrdebug keeps the drawing buffer so screenshots / toDataURL work (slower; for testing only).
     const debug = typeof location !== 'undefined' && location.search.includes('vrdebug');
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: debug });
-    if (!gl) throw new Error('WebGL2 is not available on this device.');
+    if (!gl) throw new Error('WebGL2 no está disponible en este dispositivo.');
     this.gl = gl;
     this.texProg = this.program(VS_QUAD, FS_TEX, ['uMvp', 'uTex', 'uUvRect', 'uTint']);
     this.floorProg = this.program(VS_FLOOR, FS_FLOOR, ['uMvp', 'uModel']);

@@ -142,7 +142,7 @@ export const CARDBOARD_V1: DeviceParams = {
 
 export const GENERIC_VIEWER: DeviceParams = {
   vendor: 'Generic',
-  model: 'Generic viewer',
+  model: 'Visor genérico',
   screenToLensDistance: 0.039,
   interLensDistance: 0.063,
   leftEyeFieldOfViewAngles: [50, 50, 50, 50],
@@ -163,7 +163,7 @@ export function builtinPresets(): Preset[] {
   return [
     { id: 'preset:v2', name: 'Cardboard v2 (2015)', params: parseViewerInput(CARDBOARD_V2_URL).params! },
     { id: 'preset:v1', name: 'Cardboard v1 (2014)', params: CARDBOARD_V1 },
-    { id: 'preset:generic', name: 'Generic', params: GENERIC_VIEWER },
+    { id: 'preset:generic', name: 'Genérico', params: GENERIC_VIEWER },
   ];
 }
 
@@ -176,10 +176,10 @@ export type ParseResult =
 const SHORT_HOSTS = ['goo.gl', 'g.co', 'bit.ly', 'tinyurl.com', 'ow.ly', 't.co', 'qrco.de', 'is.gd'];
 
 export const SHORT_LINK_HELP =
-  'This is a short link, which can’t be read offline (and the browser isn’t allowed to follow its redirect). ' +
-  'To get the full settings: open the link in Safari while online, wait until it lands on a page, copy the final address ' +
-  '(it contains “google.com/cardboard/cfg?p=…”), and paste it here. Many old goo.gl links no longer work; if so, pick the ' +
-  'closest built-in preset and adjust it in Fine-tune.';
+  'Es un enlace corto, que no se puede leer sin conexión (y el navegador no puede seguir su redirección). ' +
+  'Para tener los ajustes completos: abre el enlace en Safari con internet, espera a que cargue una página, copia la dirección final ' +
+  '(contiene «google.com/cardboard/cfg?p=…») y pégala aquí. Muchos enlaces goo.gl antiguos ya no funcionan; si es así, elige el ' +
+  'preajuste incluido más parecido y ajústalo en Ajuste fino.';
 
 export function isShortLink(text: string): boolean {
   try {
@@ -194,7 +194,7 @@ export function isShortLink(text: string): boolean {
 /** Accepts any URL with a p= parameter (cfg, get/cardboard/download, http, www…), a bare base64url string, or a short link. */
 export function parseViewerInput(text: string): ParseResult {
   const raw = text.trim();
-  if (!raw) return { kind: 'error', message: 'Nothing to read.' };
+  if (!raw) return { kind: 'error', message: 'No hay nada que leer.' };
   let url: URL | null = null;
   try {
     url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
@@ -206,7 +206,7 @@ export function parseViewerInput(text: string): ParseResult {
     try {
       return { kind: 'ok', params: decodeDeviceParams(base64UrlDecode(p)) };
     } catch (e) {
-      return { kind: 'error', message: `The viewer code is damaged (${e instanceof Error ? e.message : e}).` };
+      return { kind: 'error', message: `El código del visor está dañado (${e instanceof Error ? e.message : e}).` };
     }
   }
   if (url && url.hostname.includes('.')) {
@@ -215,7 +215,7 @@ export function parseViewerInput(text: string): ParseResult {
     if (host === 'g.co' && path === '/cardboard') return { kind: 'ok', params: CARDBOARD_V1, builtin: 'Cardboard v1 (2014)' };
     if (SHORT_HOSTS.includes(host)) return { kind: 'short-link', url: raw, message: SHORT_LINK_HELP };
     if (host.endsWith('google.com') && path.includes('cardboard'))
-      return { kind: 'error', message: 'This Cardboard address has no viewer settings in it (no “p=” part).' };
+      return { kind: 'error', message: 'Esta dirección de Cardboard no lleva ajustes del visor (le falta la parte «p=»).' };
   }
   // A bare base64url payload?
   if (/^[A-Za-z0-9_-]{16,}$/.test(raw)) {
@@ -226,5 +226,5 @@ export function parseViewerInput(text: string): ParseResult {
       /* fall through */
     }
   }
-  return { kind: 'error', message: 'That isn’t a Cardboard viewer code. It should look like google.com/cardboard/cfg?p=…' };
+  return { kind: 'error', message: 'Eso no es un código de visor Cardboard. Debería parecerse a google.com/cardboard/cfg?p=…' };
 }

@@ -234,7 +234,7 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
       setSizes(s);
       setDoc(loaded);
     })().catch((e: unknown) => {
-      if (!cancelled) setError(`Couldn't open the PDF${e instanceof Error && e.message ? `: ${e.message}` : ''}.`);
+      if (!cancelled) setError(`No se pudo abrir el PDF${e instanceof Error && e.message ? `: ${e.message}` : ''}.`);
     });
     return () => {
       cancelled = true;
@@ -554,7 +554,7 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
   return (
     <aside
       className={`reader${tool ? ' drawing' : ''}`}
-      aria-label="Read along"
+      aria-label="Leer a la vez"
       // Keep pointer and key events away from the player (tap = play/pause, arrows = seek/volume).
       onPointerDown={(e) => e.stopPropagation()}
       onPointerMove={(e) => e.stopPropagation()}
@@ -563,19 +563,19 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
       <header className="reader-bar">
         {title && (
           <>
-            <button className="icon-btn" onClick={onClose} aria-label="Back">
+            <button className="icon-btn" onClick={onClose} aria-label="Volver">
               <Icon name="back" />
             </button>
             <span className="doc-title">{title}</span>
           </>
         )}
         <span className="reader-page muted small" aria-live="off">
-          {sizes.length ? `p. ${page + 1}/${sizes.length}` : error ? '' : 'Loading…'}
+          {sizes.length ? `pág. ${page + 1}/${sizes.length}` : error ? '' : 'Cargando…'}
         </span>
         {!title && <div className="spacer" />}
         {curCh && curCh.page >= 0 && (
-          <button className="btn reader-now" onClick={() => scrollToPage(curCh.page, curCh.frac, true)} title="Jump to the chapter that is playing">
-            Current chapter
+          <button className="btn reader-now" onClick={() => scrollToPage(curCh.page, curCh.frac, true)} title="Ir al capítulo que está sonando">
+            Capítulo actual
           </button>
         )}
         <button
@@ -583,8 +583,8 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
           onClick={() => updateNotes((n) => toggleBookmark(n, page))}
           disabled={!sizes.length}
           aria-pressed={isMarked}
-          aria-label={isMarked ? `Remove the bookmark on page ${page + 1}` : `Bookmark page ${page + 1}`}
-          title={isMarked ? 'Remove bookmark' : 'Bookmark this page'}
+          aria-label={isMarked ? `Quitar el marcador de la página ${page + 1}` : `Marcar la página ${page + 1}`}
+          title={isMarked ? 'Quitar marcador' : 'Marcar esta página'}
         >
           <Icon name={isMarked ? 'bookmark' : 'bookmarkAdd'} />
         </button>
@@ -593,8 +593,8 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
           onClick={() => setListOpen((o) => !o)}
           disabled={!sizes.length}
           aria-expanded={listOpen}
-          aria-label="Bookmarks and notes"
-          title="Bookmarks and notes"
+          aria-label="Marcadores y notas"
+          title="Marcadores y notas"
         >
           <Icon name="chapters" />
         </button>
@@ -606,33 +606,33 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
           }}
           disabled={!sizes.length}
           aria-expanded={tools}
-          aria-label="Highlight, underline and notes"
-          title="Highlight, underline, notes"
+          aria-label="Resaltar, subrayar y notas"
+          title="Resaltar, subrayar, notas"
         >
           <Icon name="practice" />
         </button>
-        <button className="icon-btn" onClick={() => stepZoom(-1)} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" title="Zoom out (or pinch)">
+        <button className="icon-btn" onClick={() => stepZoom(-1)} disabled={zoom <= MIN_ZOOM} aria-label="Alejar" title="Alejar (o pellizca)">
           −
         </button>
-        <button className="reader-zoom muted small" onClick={() => commitZoom(1)} title="Back to page width" aria-label={`Zoom ${pct}, back to page width`}>
+        <button className="reader-zoom muted small" onClick={() => commitZoom(1)} title="Volver al ancho de página" aria-label={`Zoom ${pct}, volver al ancho de página`}>
           {pct}
         </button>
-        <button className="icon-btn" onClick={() => stepZoom(1)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" title="Zoom in (or pinch)">
+        <button className="icon-btn" onClick={() => stepZoom(1)} disabled={zoom >= MAX_ZOOM} aria-label="Acercar" title="Acercar (o pellizca)">
           +
         </button>
         {!title && (
-          <button className="icon-btn" onClick={onClose} aria-label="Close read along" title="Close">
+          <button className="icon-btn" onClick={onClose} aria-label="Cerrar la lectura" title="Cerrar">
             <Icon name="close" />
           </button>
         )}
       </header>
       {tools && (
-        <div className="reader-tools" role="toolbar" aria-label="Annotation tools">
+        <div className="reader-tools" role="toolbar" aria-label="Herramientas de anotación">
           {(
             [
-              ['highlight', 'highlight', 'Highlight'],
-              ['underline', 'underline', 'Underline'],
-              ['note', 'note', 'Note'],
+              ['highlight', 'highlight', 'Resaltar'],
+              ['underline', 'underline', 'Subrayar'],
+              ['note', 'note', 'Nota'],
             ] as const
           ).map(([k, icon, label]) => (
             <button key={k} className={`tool-btn${tool === k ? ' on' : ''}`} onClick={() => setTool((t) => (t === k ? null : k))} aria-pressed={tool === k}>
@@ -647,16 +647,16 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
                 className={`swatch${c === color ? ' on' : ''}`}
                 style={{ background: c }}
                 onClick={() => pickColor(c)}
-                aria-label={`Colour ${COLORS.indexOf(c) + 1}`}
+                aria-label={`Color ${COLORS.indexOf(c) + 1}`}
                 aria-pressed={c === color}
               />
             ))}
           </span>
-          <button className="tool-btn" onClick={undoLast} disabled={!undo.current.length} title="Undo the last mark">
-            Undo
+          <button className="tool-btn" onClick={undoLast} disabled={!undo.current.length} title="Deshacer la última marca">
+            Deshacer
           </button>
           <span className="tool-hint muted small">
-            {tool === 'note' ? 'Tap where the note goes.' : tool ? 'Drag over the text. Two fingers scroll and zoom.' : 'Pick a tool. Tap a mark to edit it.'}
+            {tool === 'note' ? 'Toca donde va la nota.' : tool ? 'Arrastra sobre el texto. Con dos dedos te desplazas y haces zoom.' : 'Elige una herramienta. Toca una marca para editarla.'}
           </span>
         </div>
       )}
@@ -847,7 +847,7 @@ function PdfPage({
 
   const ar = height / width; // the overlay's viewBox is 1 wide and `ar` high, so lines keep their thickness
   return (
-    <div ref={boxRef} className="reader-page-box" style={{ top, width, height }} aria-label={`Page ${index + 1}`}>
+    <div ref={boxRef} className="reader-page-box" style={{ top, width, height }} aria-label={`Página ${index + 1}`}>
       <canvas ref={canvasRef} />
       <svg
         className={`page-marks${tool ? ' active' : ''}`}
@@ -902,14 +902,14 @@ function PdfPage({
               e.stopPropagation();
               onOpen(m.id);
             }}
-            aria-label={`Note: ${m.text ?? ''}`}
+            aria-label={`Nota: ${m.text ?? ''}`}
             title={m.text}
           >
             <Icon name="note" size={14} />
           </button>
         ))}
       {bookmarked && (
-        <span className="page-ribbon" aria-label="Bookmarked">
+        <span className="page-ribbon" aria-label="Página marcada">
           <Icon name="bookmark" size={22} />
         </span>
       )}
@@ -920,31 +920,31 @@ function PdfPage({
 /** Bookmarks and notes of this PDF, by page; tap one to go there. */
 function NotesList({ notes, onGo, onClose }: { notes: PdfNotes; onGo: (page: number, y: number) => void; onClose: () => void }) {
   const marks = [...notes.marks].sort((a, b) => a.page - b.page || a.rects[0][1] - b.rects[0][1]);
-  const kindLabel = { highlight: 'Highlight', underline: 'Underline', note: 'Note' } as const;
+  const kindLabel = { highlight: 'Resaltado', underline: 'Subrayado', note: 'Nota' } as const;
   return (
-    <div className="reader-list" role="dialog" aria-label="Bookmarks and notes">
+    <div className="reader-list" role="dialog" aria-label="Marcadores y notas">
       <div className="reader-list-head">
-        <strong>Bookmarks and notes</strong>
-        <button className="icon-btn" onClick={onClose} aria-label="Close">
+        <strong>Marcadores y notas</strong>
+        <button className="icon-btn" onClick={onClose} aria-label="Cerrar">
           <Icon name="close" />
         </button>
       </div>
       <div className="reader-list-body">
-        <h4>Bookmarks</h4>
+        <h4>Marcadores</h4>
         {notes.bookmarks.length ? (
           <ul>
             {notes.bookmarks.map((b) => (
               <li key={b.page}>
                 <button onClick={() => onGo(b.page, 0.08)}>
-                  <Icon name="bookmark" size={16} /> Page {b.page + 1}
+                  <Icon name="bookmark" size={16} /> Página {b.page + 1}
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted small">None yet: the ribbon button marks the page you're reading.</p>
+          <p className="muted small">Todavía ninguno: el botón de la cinta marca la página que estás leyendo.</p>
         )}
-        <h4>Highlights and notes</h4>
+        <h4>Resaltados y notas</h4>
         {marks.length ? (
           <ul>
             {marks.map((m) => (
@@ -963,7 +963,7 @@ function NotesList({ notes, onGo, onClose }: { notes: PdfNotes; onGo: (page: num
             ))}
           </ul>
         ) : (
-          <p className="muted small">None yet: the pen button has highlight, underline and notes.</p>
+          <p className="muted small">Todavía ninguno: el botón del lápiz tiene resaltar, subrayar y notas.</p>
         )}
       </div>
     </div>
@@ -1002,15 +1002,15 @@ function NoteEditor({
     } else onSaveNew(text);
   };
   return (
-    <div className="note-editor" role="dialog" aria-label={mark ? 'Edit mark' : 'New note'}>
+    <div className="note-editor" role="dialog" aria-label={mark ? 'Editar marca' : 'Nota nueva'}>
       <div className="note-editor-card">
-        <strong>{mark ? (mark.kind === 'note' ? 'Note' : mark.kind === 'highlight' ? 'Highlight' : 'Underline') : 'New note'}</strong>
+        <strong>{mark ? (mark.kind === 'note' ? 'Nota' : mark.kind === 'highlight' ? 'Resaltado' : 'Subrayado') : 'Nota nueva'}</strong>
         {mark?.quote && <p className="list-quote small">“{mark.quote}”</p>}
         <textarea
           ref={ref}
           value={text}
           rows={4}
-          placeholder="Write a note…"
+          placeholder="Escribe una nota…"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') onClose();
@@ -1025,7 +1025,7 @@ function NoteEditor({
                 className={`swatch${c === mark.color ? ' on' : ''}`}
                 style={{ background: c }}
                 onClick={() => onUpdate(mark.id, { color: c })}
-                aria-label={`Colour ${COLORS.indexOf(c) + 1}`}
+                aria-label={`Color ${COLORS.indexOf(c) + 1}`}
                 aria-pressed={c === mark.color}
               />
             ))}
@@ -1034,15 +1034,15 @@ function NoteEditor({
         <div className="note-editor-actions">
           {mark && (
             <button className="btn danger" onClick={() => onDelete(mark.id)}>
-              Delete
+              Borrar
             </button>
           )}
           <span className="spacer" />
           <button className="btn" onClick={onClose}>
-            Cancel
+            Cancelar
           </button>
           <button className="btn primary" onClick={save}>
-            Save
+            Guardar
           </button>
         </div>
       </div>

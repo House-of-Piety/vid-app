@@ -8,7 +8,7 @@ let pending = 0;
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** The pack a file belongs to (same grouping as Kept in app). */
-export const packOfFolder = (folder: string) => sourceOf(folder).pack || 'Kept files';
+export const packOfFolder = (folder: string) => sourceOf(folder).pack || 'Archivos guardados';
 
 export async function loadPackTimes(): Promise<Record<string, number>> {
   cache ??= (await kvGet<Record<string, number>>(KV).catch(() => undefined)) ?? {};

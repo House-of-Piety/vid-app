@@ -4,178 +4,215 @@ export function Help({ onClose }: { onClose: () => void }) {
   return (
     <div className="page help">
       <header className="page-top">
-        <button className="icon-btn" onClick={onClose} aria-label="Back">
+        <button className="icon-btn" onClick={onClose} aria-label="Volver">
           <Icon name="back" />
         </button>
-        <h1>Help</h1>
+        <h1>Ayuda</h1>
       </header>
 
       <section>
-        <h2>What it does</h2>
+        <h2>Qué hace</h2>
         <p>
-          Chapter Player plays audio and video files from your device, shows their chapters, and always resumes where you left off.
-          Nothing is uploaded: files stay on your device, and the app works with no internet after the first visit.
+          Chapter Player reproduce archivos de audio y vídeo de tu dispositivo, muestra sus capítulos y siempre sigue donde lo dejaste.
+          No se sube nada: los archivos se quedan en tu dispositivo y la app funciona sin internet después de la primera visita.
         </p>
       </section>
 
       <section>
-        <h2>Supported formats</h2>
+        <h2>Secciones</h2>
         <ul>
           <li>
-            <b>Everywhere:</b> M4B, M4A, MP4, M4V, MP3, AAC, WAV.
+            <b>Inicio:</b> «Seguir viendo» y tus packs como carpetas. Arriba eliges <b>Guardado en la app</b> o <b>En línea</b>, y con los
+            botones <b>Todo · Vídeos · Audio · Documentos</b> ves solo un tipo de archivo. Los packs guardados se pueden ordenar de la A a la
+            Z, por añadidos recientemente o por el tiempo que les has dedicado (se cuenta mientras suena el reproductor o un short).
           </li>
           <li>
-            <b>PC only (Chrome/Edge):</b> WebM, OGG/Opus, and many MKV files. iPhone can't play WebM, OGG or MKV.
+            <b>Shorts:</b> fragmentos de 30–60 s de los vídeos de tus packs guardados, cortados al final de una frase y sin mezclar
+            capítulos. Cada 4 shorts sale una pregunta sobre lo que acabas de ver (o una que toca repasar). Cada ronda termina con un
+            resumen: la siguiente solo empieza si tocas «Otra ronda». «Ver desde aquí» abre el vídeo completo en ese momento.
           </li>
           <li>
-            <b>Chapters</b> come from, in order: a <code>name.chapters.vtt</code> file next to the media, chapters embedded in M4B/MP4
-            (Nero or QuickTime), or ID3 chapters in MP3. Without any, the file still plays and shows “No chapters”.
+            <b>Buscar:</b> busca en los packs guardados y en línea por el nombre del pack o de cualquiera de sus archivos (sin importar
+            tildes ni mayúsculas).
           </li>
           <li>
-            <b>Captions:</b> a <code>name.captions.vtt</code> file shows as a transcript line for audio, or as captions on video. Subtitles embedded in an
-            MP4 are shown on iPhone when there is no .vtt file; if there is one, only the .vtt is shown (never both).
-          </li>
-          <li>
-            <b>Quiz:</b> a <code>name.quiz.json</code> file (made by the quizmake skill) adds flashcards and questions. Pick it together with
-            the media.
-          </li>
-          <li>
-            <b>Read along:</b> a <code>name.pdf</code> file (Kokoromake makes one with the narrated text) adds a book button to the player. It
-            shows the PDF beside the video (below it when the screen is upright); drag the bar between them to resize, scroll freely, and use
-            “Current chapter” to jump to the part that is playing. Key: T. A PDF named <code>name - Guion.pdf</code> (anything after the
-            media's name) works too. Tap the Text row of a pack to read the PDF on its own.
-          </li>
-          <li>
-            <b>In any PDF:</b> pinch with two fingers to zoom (Ctrl + wheel on PC; tap the % to go back to page width). The ribbon button
-            bookmarks the page; the list button shows your bookmarks and notes and jumps to them. The pen button opens Highlight,
-            Underline and Note with four colours: drag over the text (it snaps to the lines) or tap where a note goes; two fingers still
-            scroll and zoom. Tap a mark to add a note to it, change its colour or delete it. All of it stays on this device, for that PDF
-            (by name and size), beside the player and on its own.
-          </li>
-          <li>
-            <b>Practice:</b> a <code>.html</code> practice page in a pack opens inside the app, walled off from the rest of it. Its progress is
-            kept on this device.
+            <b>En este dispositivo:</b> abre archivos o una carpeta del móvil u ordenador sin copiarlos a la app, y los tests sueltos.
           </li>
         </ul>
       </section>
 
       <section>
-        <h2>Quiz and Study</h2>
+        <h2>Formatos</h2>
         <ul>
           <li>
-            <b>During playback:</b> the quiz button at the top of the player sets when questions appear: Off, at the end of each chapter, or
-            at checkpoints right after the narration explains something. “Must answer” hides the Skip button. A wrong answer offers
-            “Rewind to explanation”.
+            <b>En todas partes:</b> M4B, M4A, MP4, M4V, MP3, AAC, WAV.
           </li>
           <li>
-            <b>Study</b> (from the quiz button, or the Study list on the home screen) works without the video. Each random round picks a new
-            set of questions and shuffles them and their answers; due questions and ones you got wrong come up more often. Flashcards
-            are graded Again / Hard / Good / Easy, which sets when they come back (spaced repetition).
+            <b>Solo en PC (Chrome/Edge):</b> WebM, OGG/Opus y muchos MKV. El iPhone no reproduce WebM, OGG ni MKV.
           </li>
-          <li>Progress is saved on this device only; it isn't shared between devices or people.</li>
+          <li>
+            <b>Capítulos</b>, por este orden: un archivo <code>nombre.chapters.vtt</code> junto al archivo, capítulos incrustados en M4B/MP4
+            (Nero o QuickTime) o capítulos ID3 en MP3. Sin ninguno, el archivo se reproduce igual y pone «Sin capítulos».
+          </li>
+          <li>
+            <b>Subtítulos:</b> un archivo <code>nombre.captions.vtt</code> se muestra como una línea de transcripción en el audio o como
+            subtítulos en el vídeo. Los subtítulos incrustados en un MP4 se ven en el iPhone cuando no hay .vtt; si lo hay, solo se muestra
+            el .vtt (nunca los dos).
+          </li>
+          <li>
+            <b>Test:</b> un archivo <code>nombre.quiz.json</code> (lo hace la skill quizmake) añade tarjetas y preguntas. Elígelo junto con
+            el archivo.
+          </li>
+          <li>
+            <b>Leer a la vez:</b> un archivo <code>nombre.pdf</code> (Kokoromake hace uno con el texto narrado) añade un botón de libro al
+            reproductor. Muestra el PDF junto al vídeo (debajo cuando la pantalla está en vertical); arrastra la barra entre los dos para
+            cambiar el tamaño, desplázate libremente y usa «Capítulo actual» para ir a la parte que está sonando. Tecla: T. También vale un
+            PDF llamado <code>nombre - Guion.pdf</code> (cualquier cosa tras el nombre). Toca la fila Texto de un pack para leer el PDF solo.
+          </li>
+          <li>
+            <b>En cualquier PDF:</b> pellizca con dos dedos para hacer zoom (Ctrl + rueda en PC; toca el % para volver al ancho de página).
+            El botón de la cinta marca la página; el botón de lista muestra tus marcadores y notas y te lleva a ellos. El botón del lápiz
+            abre Resaltar, Subrayar y Nota con cuatro colores: arrastra sobre el texto (se ajusta a las líneas) o toca donde va una nota;
+            con dos dedos te sigues desplazando y haciendo zoom. Toca una marca para añadirle una nota, cambiar su color o borrarla. Todo se
+            queda en este dispositivo, para ese PDF (por nombre y tamaño), junto al reproductor y abierto solo.
+          </li>
+          <li>
+            <b>Práctica:</b> una página de práctica <code>.html</code> de un pack se abre dentro de la app, aislada del resto. Su progreso
+            se guarda en este dispositivo.
+          </li>
         </ul>
       </section>
 
       <section>
-        <h2>Getting files onto the iPhone</h2>
+        <h2>Tests y Estudiar</h2>
+        <ul>
+          <li>
+            <b>Durante la reproducción:</b> el botón del test, arriba en el reproductor, decide cuándo salen las preguntas: No, al final de
+            cada capítulo o en los puntos de control justo después de que la narración explique algo. «Hay que responder» quita el botón
+            Saltar. Una respuesta incorrecta ofrece «Volver a la explicación».
+          </li>
+          <li>
+            <b>Estudiar</b> (desde el botón del test o desde un pack) funciona sin el vídeo. Cada ronda al azar elige preguntas nuevas y
+            mezcla las preguntas y sus respuestas; las que toca repasar y las que fallaste salen más a menudo. Las tarjetas se puntúan
+            Otra vez / Difícil / Bien / Fácil, y eso decide cuándo vuelven (repetición espaciada).
+          </li>
+          <li>El progreso se guarda solo en este dispositivo; no se comparte entre dispositivos ni personas.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Pasar archivos al iPhone</h2>
         <ol>
-          <li>Put the files in iCloud Drive or OneDrive on the PC (or AirDrop them and save to Files).</li>
-          <li>On the iPhone, tap “Open file(s)”, browse to the folder in the Files picker, and select the media file and its .vtt files together.</li>
-          <li>If .vtt files are greyed out, use “Pick any file type”.</li>
+          <li>Pon los archivos en iCloud Drive o OneDrive en el PC (o envíalos por AirDrop y guárdalos en Archivos).</li>
           <li>
-            <b>Leaving the app during a video:</b> the sound keeps playing (lock-screen controls work) and the video picks up from there
-            when you come back. For a floating mini player, tap the picture-in-picture button before you leave. On iPhone this only works in a Safari tab: Apple doesn’t allow it in apps added to the Home Screen (the sound still keeps playing there).
+            En el iPhone, ve a En este dispositivo, toca «Abrir archivo(s)», busca la carpeta en el selector de Archivos y elige el archivo
+            junto con sus .vtt.
+          </li>
+          <li>Si los .vtt salen en gris, usa «Elige cualquier tipo de archivo».</li>
+          <li>
+            <b>Salir de la app durante un vídeo:</b> el sonido sigue (funcionan los controles de la pantalla de bloqueo) y el vídeo continúa
+            desde ahí al volver. Para un minirreproductor flotante, toca el botón de imagen en imagen antes de salir. En el iPhone solo
+            funciona en una pestaña de Safari: Apple no lo permite en las apps añadidas a la pantalla de inicio (allí el sonido sigue
+            igualmente).
           </li>
           <li>
-            A <b>study .zip</b> (media + .vtt + .quiz.json inside) can be picked on its own: the app reads it in place, no unzipping
-            needed. The ⤓ button on a file saves it with its .vtt and quiz files as one .zip (PC: Save dialog; phone: share sheet → Save
-            to Files). Zips are stored without compression so big videos open instantly.
+            Un <b>.zip de estudio</b> (con el archivo, los .vtt y el .quiz.json dentro) se puede elegir solo: la app lo lee tal cual, sin
+            descomprimir. El botón ⤓ de un pack lo guarda con sus .vtt y tests como un .zip (PC: diálogo de guardar; móvil: menú
+            compartir → Guardar en Archivos). Los zips se guardan sin compresión para que los vídeos grandes se abran al instante.
           </li>
           <li>
-            <b>Online packs:</b> study packs can also live in a private GitHub repo. Tap “Connect a repo”, enter it as owner/name and
-            paste a fine-grained token that can only read that repo (Contents: Read-only). The token stays on this device. Each pack
-            shows its files without downloading anything: tap one to open it online (only that file is downloaded, until you close the
-            app), or “Keep in app” to download the whole pack so it works offline. The download button next to a pack saves it as one zip to your device instead. When a file of a kept pack changes on GitHub (say a
-            corrected PDF), the pack shows “Update”, which downloads just the changed files. Big files stored as .001/.002 parts are
-            joined automatically. The app only downloads; it never uploads anything.
+            <b>Packs en línea:</b> los packs de estudio también pueden estar en un repo privado de GitHub. Toca «Conectar un repo»,
+            escríbelo como propietario/nombre y pega un token fine-grained que solo pueda leer ese repo (Contents: Read-only). El token se
+            queda en este dispositivo. Cada pack muestra sus archivos sin descargar nada: toca uno para abrirlo en línea (solo se descarga
+            ese archivo, hasta que cierres la app) o «Guardar en la app» para descargar el pack entero y usarlo sin conexión. El botón de
+            descarga junto a un pack lo guarda como un zip en tu dispositivo. Cuando un archivo de un pack guardado cambia en GitHub (por
+            ejemplo, un PDF corregido), el pack muestra «Actualizar», que descarga solo lo que ha cambiado. Los archivos grandes guardados
+            en partes .001/.002 se unen solos. La app solo descarga; nunca sube nada.
           </li>
-          <li>For files in OneDrive, make sure they're downloaded (“Keep offline”) or the picker has to fetch them first.</li>
+          <li>Con archivos de OneDrive, asegúrate de que estén descargados («Mantener sin conexión») o el selector tendrá que bajarlos antes.</li>
         </ol>
       </section>
 
       <section>
-        <h2>Keep in app</h2>
+        <h2>Guardar en la app</h2>
         <p>
-          On iPhone, the app can't reopen a file from Files by itself. “Keep in app” copies the file (and its .vtt files) into the app's
-          private storage, so it reopens with one tap, even offline and after iOS closes the app. A pack (a zip or folder) is kept as one
-          folder, its files labelled Video, Audio, Text, Quiz and Practice; the bin next to the pack deletes all of it, the bin on a row only
-          that file, and “Delete all” empties it. A pack's source material (its “Source - …” subfolder) is under the pack's Source tab: the marked source PDF first, then the original files; PDFs, images and text open in the app, other files can be saved to the device. Files that aren't kept show “Pick the file again to resume” in the Continue list; once you pick the file, it jumps
-          straight to your saved spot.
+          En el iPhone, la app no puede volver a abrir sola un archivo de Archivos. «Guardar en la app» copia el archivo (y sus .vtt) al
+          almacenamiento privado de la app, para que se abra a un toque, incluso sin conexión y después de que iOS cierre la app. Un pack
+          (un zip o una carpeta) se guarda como una carpeta, con sus archivos etiquetados Vídeo, Audio, Texto, Test y Práctica; la papelera
+          junto al pack lo borra entero, la papelera de una fila solo ese archivo, y «Borrar todo» lo vacía. El material de origen de un
+          pack (su subcarpeta «Source - …») está en la pestaña Origen del pack: primero el PDF de origen marcado y luego los archivos
+          originales; los PDF, imágenes y textos se abren en la app, el resto se puede guardar en el dispositivo. Los archivos que no están
+          guardados ponen «Vuelve a elegir el archivo para seguir» en Seguir viendo; en cuanto lo eliges, salta directamente a donde lo
+          dejaste. Si el espacio usado es mucho mayor que el de los archivos guardados, «Limpiar» borra lo que sobró de descargas sin terminar.
         </p>
       </section>
 
       <section>
-        <h2>Background and lock screen</h2>
+        <h2>Segundo plano y pantalla de bloqueo</h2>
         <p>
-          Audio keeps playing with the screen locked or the app in the background, and the lock screen / AirPods buttons skip between
-          chapters. Video pauses when the app goes to the background on iPhone; that's how iOS works and is expected.
+          El audio sigue sonando con la pantalla bloqueada o la app en segundo plano, y los botones de la pantalla de bloqueo o de los
+          AirPods saltan entre capítulos.
         </p>
       </section>
 
       <section>
-        <h2>Keyboard (PC)</h2>
+        <h2>Teclado (PC)</h2>
         <table className="keys">
           <tbody>
-            <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
-            <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward 10 s</td></tr>
-            <tr><td><kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next chapter</td></tr>
-            <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Volume</td></tr>
-            <tr><td><kbd>[</kbd> <kbd>]</kbd> <kbd>=</kbd></td><td>Slower / faster / normal speed</td></tr>
-            <tr><td><kbd>F</kbd> <kbd>M</kbd> <kbd>C</kbd></td><td>Fullscreen / mute / chapters</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Close panels</td></tr>
+            <tr><td><kbd>Espacio</kbd></td><td>Reproducir / pausa</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Atrás / adelante 10 s</td></tr>
+            <tr><td><kbd>Mayús</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Capítulo anterior / siguiente</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Volumen</td></tr>
+            <tr><td><kbd>[</kbd> <kbd>]</kbd> <kbd>=</kbd></td><td>Más lento / más rápido / velocidad normal</td></tr>
+            <tr><td><kbd>F</kbd> <kbd>M</kbd> <kbd>C</kbd></td><td>Pantalla completa / silenciar / capítulos</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Cerrar paneles</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd> en Shorts</td><td>Short anterior / siguiente</td></tr>
           </tbody>
         </table>
         <p className="muted small">
-          On iPhone: double-tap the left or right third of a video to skip 10 s. Pinch a video to zoom in (drag with one finger to
-          look around, pinch in or tap “Fit” to go back). On PC: Ctrl + mouse wheel zooms.
+          En el iPhone: toca dos veces el tercio izquierdo o derecho de un vídeo para saltar 10 s. Pellizca un vídeo para acercarlo
+          (arrastra con un dedo para moverte, pellizca hacia dentro o toca «Ajustar» para volver). En PC: Ctrl + rueda del ratón hace zoom.
         </p>
       </section>
 
       <section>
-        <h2>VR mode (Cardboard-style viewer)</h2>
+        <h2>Modo VR (visor tipo Cardboard)</h2>
         <ol>
           <li>
-            <b>Import your viewer.</b> Open VR viewer settings (the headset icon) and scan the QR code printed on your viewer, pick a photo
-            of it, or paste its address. You get the same lens settings the Google Cardboard app uses. Short links (goo.gl/…) can't be read
-            offline: open them in Safari while online, copy the final <code>google.com/cardboard/cfg?p=…</code> address and paste it.
+            <b>Importa tu visor.</b> Abre los ajustes del visor VR (el icono de las gafas) y escanea el código QR impreso en el visor, elige
+            una foto de él o pega su dirección. Tendrás los mismos ajustes de lentes que usa la app Google Cardboard. Los enlaces cortos
+            (goo.gl/…) no se pueden leer sin conexión: ábrelos en Safari con internet, copia la dirección final{' '}
+            <code>google.com/cardboard/cfg?p=…</code> y pégala.
           </li>
           <li>
-            <b>Check the phone model</b> (iPhone 13 Pro is chosen by default) so the lens maths knows the real screen size, or calibrate
-            with a bank card.
+            <b>Comprueba el modelo de móvil</b> (por defecto el iPhone 13 Pro) para que los cálculos de las lentes conozcan el tamaño real de
+            la pantalla, o calibra con una tarjeta bancaria.
           </li>
           <li>
-            <b>Fine-tune</b> while wearing the viewer: use the test pattern and adjust lens spacing, vertical offset, distortion and screen
-            size until lines look straight and both edges are visible. If you wear glasses, use “Shrink to fit”.
+            <b>Ajusta con el visor puesto:</b> usa la imagen de prueba y cambia la separación de las lentes, el desplazamiento vertical, la
+            distorsión y el tamaño de la pantalla hasta que las líneas se vean rectas y se vean los dos bordes. Si llevas gafas, usa
+            «Reducir para que quepa».
           </li>
           <li>
-            In the player, tap the headset icon. Turn the phone to landscape and put it in the viewer. Tap the screen (or press the viewer
-            button) to show the controls; look at a button for 1.5 s or tap while looking at it. AirPods and lock-screen buttons keep
-            working.
+            En el reproductor, toca el icono de las gafas. Pon el móvil en horizontal y mételo en el visor. Toca la pantalla (o pulsa el
+            botón del visor) para ver los controles; mira un botón 1,5 s o toca mientras lo miras. Los AirPods y los botones de la pantalla de
+            bloqueo siguen funcionando.
           </li>
           <li>
-            <b>VR Box / Bluetooth remote:</b> in game-controller mode, the stick moves between buttons (or changes chapter when the
-            controls are hidden), the trigger/A shows the controls and presses the highlighted button, B hides them, X/Y play or pause,
-            the shoulder buttons change chapter, Start shows or hides the controls and Select recenters. In iOS / music mode the remote's
-            play and next/previous buttons work like AirPods (play/pause and chapters). Volume buttons only change the volume. Safari on iPhone
-            may not see a cheap remote in game mode: if nothing reacts, switch the remote to its iOS / music mode.
+            <b>Mando VR Box / Bluetooth:</b> en modo mando de juegos, la palanca se mueve entre botones (o cambia de capítulo cuando los
+            controles están ocultos), el gatillo/A muestra los controles y pulsa el botón resaltado, B los oculta, X/Y reproducen o pausan,
+            los botones superiores cambian de capítulo, Start muestra u oculta los controles y Select recentra. En modo iOS / música, los
+            botones de reproducir y siguiente/anterior funcionan como los de los AirPods (reproducir/pausa y capítulos). Los botones de
+            volumen solo cambian el volumen. Safari en el iPhone puede no ver un mando barato en modo juego: si nada responde, pon el mando
+            en modo iOS / música.
           </li>
         </ol>
       </section>
 
       <section>
-        <h2>About</h2>
+        <h2>Acerca de</h2>
         <p className="muted">
-          Chapter Player version {__APP_VERSION__}. No accounts, no tracking, no network requests after install.
+          Chapter Player versión {__APP_VERSION__}. Sin cuentas, sin seguimiento, sin conexiones a la red después de instalarla.
         </p>
       </section>
     </div>

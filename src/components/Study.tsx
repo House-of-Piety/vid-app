@@ -40,7 +40,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
   const due = pool.filter((it) => isDue(progress.get(keyOf(it)), now)).length;
   const missed = pool.filter((it) => (progress.get(keyOf(it))?.lapses ?? 0) > 0 && (progress.get(keyOf(it))?.box ?? 1) <= 2);
   const learned = pool.filter((it) => (progress.get(keyOf(it))?.box ?? 1) >= 3).length;
-  const chTitle = (n: number) => quiz.chapters.find((c) => c.index === n)?.title ?? `Chapter ${n}`;
+  const chTitle = (n: number) => quiz.chapters.find((c) => c.index === n)?.title ?? `Capítulo ${n}`;
 
   function start(kind: RoundKind | 'missed') {
     const items = kind === 'missed' ? buildRound('all', missed, progress, { size: 999, now: Date.now(), keyOf }) : buildRound(kind, pool, progress, { size, now: Date.now(), keyOf });
@@ -67,10 +67,10 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
   return (
     <div className="page study">
       <header className="page-top">
-        <button className="icon-btn" onClick={round ? () => setRound(null) : onClose} aria-label={round ? 'End round' : 'Back'}>
+        <button className="icon-btn" onClick={round ? () => setRound(null) : onClose} aria-label={round ? 'Terminar la ronda' : 'Volver'}>
           <Icon name={round ? 'close' : 'back'} />
         </button>
-        <h1 title={quiz.title}>Study · {quiz.title}</h1>
+        <h1 title={quiz.title}>Estudiar · {quiz.title}</h1>
       </header>
 
       {!round && (
@@ -78,23 +78,23 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
           <section className="study-stats">
             <div>
               <strong>{pool.length}</strong>
-              <span className="muted small">questions</span>
+              <span className="muted small">preguntas</span>
             </div>
             <div>
               <strong>{due}</strong>
-              <span className="muted small">due now</span>
+              <span className="muted small">para repasar</span>
             </div>
             <div>
               <strong>{learned}</strong>
-              <span className="muted small">learned</span>
+              <span className="muted small">aprendidas</span>
             </div>
           </section>
 
           <section className="study-controls">
             <label>
-              <span className="muted small">Chapter</span>
+              <span className="muted small">Capítulo</span>
               <select value={chapter} onChange={(e) => setChapter(Number(e.target.value))}>
-                <option value={0}>All chapters</option>
+                <option value={0}>Todos los capítulos</option>
                 {quiz.chapters.map((c) => (
                   <option key={c.index} value={c.index}>
                     {c.index}. {c.title}
@@ -103,7 +103,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
               </select>
             </label>
             <label>
-              <span className="muted small">Questions per round</span>
+              <span className="muted small">Preguntas por ronda</span>
               <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
                 {SIZES.map((s) => (
                   <option key={s} value={s}>
@@ -116,21 +116,21 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
 
           <section className="study-start">
             <button className="btn primary" onClick={() => start('mixed')}>
-              Random round ({Math.min(size, pool.length)})
+              Ronda al azar ({Math.min(size, pool.length)})
             </button>
             <button className="btn" onClick={() => start('due')} disabled={!due}>
-              Due now ({due})
+              Para repasar ({due})
             </button>
             <button className="btn" onClick={() => start('all')}>
-              All, shuffled ({pool.length})
+              Todas, mezcladas ({pool.length})
             </button>
             <button className="btn" onClick={() => start('missed')} disabled={!missed.length}>
-              Mistakes ({missed.length})
+              Fallos ({missed.length})
             </button>
           </section>
           <p className="muted small">
-            Every round picks a new random set of questions and shuffles them and their answers. Questions that are due or that you
-            got wrong come up more often.
+            Cada ronda elige preguntas nuevas al azar y mezcla las preguntas y sus respuestas. Las que toca repasar o que
+            fallaste salen más a menudo.
           </p>
           {warnings?.map((w) => (
             <p key={w} className="muted small">
@@ -142,7 +142,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
 
       {round && (
         <div className="study-round">
-          <div className="quiz-dots" aria-label={`Question ${Math.min(round.pos + 1, round.items.length)} of ${round.items.length}`}>
+          <div className="quiz-dots" aria-label={`Pregunta ${Math.min(round.pos + 1, round.items.length)} de ${round.items.length}`}>
             {round.items.map((it, i) => (
               <i key={it.id} className={i < round.results.length ? (round.results[i] ? 'ok' : 'bad') : i === round.pos ? 'cur' : ''} />
             ))}
@@ -155,7 +155,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
               meta={
                 <>
                   <span>
-                    {round.pos + 1} of {round.items.length}
+                    {round.pos + 1} de {round.items.length}
                   </span>
                   <span>{chTitle(cur.chapter)}</span>
                 </>
@@ -164,12 +164,12 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                 <div className="quiz-actions">
                   {onWatch && (
                     <button className="btn" onClick={() => onWatch(Math.max(0, cur.source.start - 2))}>
-                      <Icon name="play" size={18} /> Watch this part ({formatTime(cur.source.start)})
+                      <Icon name="play" size={18} /> Ver esta parte ({formatTime(cur.source.start)})
                     </button>
                   )}
                   {a && answered && (
                     <button className="btn primary" onClick={next} autoFocus>
-                      {round.pos + 1 < round.items.length ? 'Next' : 'See result'}
+                      {round.pos + 1 < round.items.length ? 'Siguiente' : 'Ver el resultado'}
                     </button>
                   )}
                 </div>
@@ -182,7 +182,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
               </p>
               {round.results.some((r) => !r) ? (
                 <>
-                  <p className="muted">To review:</p>
+                  <p className="muted">Para repasar:</p>
                   <ul className="quiz-review">
                     {round.items
                       .filter((_, i) => !round.results[i])
@@ -195,11 +195,11 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                   </ul>
                 </>
               ) : (
-                <p className="muted">All right. The next round brings other questions.</p>
+                <p className="muted">Todo bien. La próxima ronda trae otras preguntas.</p>
               )}
               <div className="quiz-actions">
                 <button className="btn primary" onClick={() => start('mixed')}>
-                  New random round
+                  Nueva ronda al azar
                 </button>
                 {round.results.some((r) => !r) && (
                   <button
@@ -209,11 +209,11 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                       setRound({ items: buildRound('all', round.items.filter((_, i) => !round.results[i]), progress, { size: 999, now: Date.now(), keyOf }), pos: 0, results: [] });
                     }}
                   >
-                    Repeat the ones I missed
+                    Repetir las que fallé
                   </button>
                 )}
                 <button className="btn" onClick={() => setRound(null)}>
-                  Done
+                  Hecho
                 </button>
               </div>
             </div>

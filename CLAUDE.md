@@ -22,6 +22,7 @@ Current state and next steps: [ACTIVE_CONTEXT.md](ACTIVE_CONTEXT.md). Handover: 
 - "Commit after each step with a clear message."
 - "When something has to be decided and isn't covered here, pick the simplest option that works offline on both iPhone and Windows, and note it in CLAUDE.md."
 - Put all VR code in `src/vr/` with no dependencies on the rest of the app.
+- **App language (User, 2026-12-11):** "update the whole app to be in castellano and have that be the default in the future". Every user-facing string (buttons, labels, `aria-label`/`title`, messages, errors shown to the user, Help, the manifest) is written in Castellano (Spain, «tú» form, «comillas latinas»). New features are written in Castellano from the start. No English toggle (hard-coded strings, no i18n layer). Code, comments, commit messages and these docs stay in English. Kept names: the app name "Chapter Player", "Shorts", technical tokens (GitHub, token, fine-grained, Contents: Read-only, OPFS).
 
 ## Environment notes
 

@@ -37,11 +37,11 @@ export function SeekBar({ current, duration, chapters, onSeek, onScrub }: Props)
       className="seek"
       role="slider"
       tabIndex={0}
-      aria-label="Seek"
+      aria-label="Posición"
       aria-valuemin={0}
       aria-valuemax={Math.round(dur)}
       aria-valuenow={Math.round(shown)}
-      aria-valuetext={`${formatTime(shown)} of ${formatTime(dur)}`}
+      aria-valuetext={`${formatTime(shown)} de ${formatTime(dur)}`}
       onKeyDown={(e) => {
         // Arrow keys are handled globally by the player; Home/End/Page keys here.
         if (e.key === 'Home') { onSeek(0); e.preventDefault(); }

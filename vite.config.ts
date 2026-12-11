@@ -48,7 +48,8 @@ export default defineConfig({
       manifest: {
         name: 'Chapter Player',
         short_name: 'Chapters',
-        description: 'Offline player for local audio and video files with chapters, resume and Cardboard VR.',
+        description: 'Reproductor sin conexión de audio y vídeo locales con capítulos, reanudación y VR tipo Cardboard.',
+        lang: 'es',
         display: 'standalone',
         orientation: 'any',
         start_url: BASE,

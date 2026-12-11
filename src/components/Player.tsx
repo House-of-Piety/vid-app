@@ -28,16 +28,16 @@ interface Props {
   onStudy?: (quiz: Quiz, warnings: string[]) => void;
 }
 
-const MODE_LABEL: Record<PlaybackMode, string> = { off: 'Off', end: 'End of chapter', checkpoints: 'Checkpoints' };
+const MODE_LABEL: Record<PlaybackMode, string> = { off: 'No', end: 'Al final de cada capítulo', checkpoints: 'En los puntos de control' };
 
 /** Same query as the CSS: text panel below the player (portrait / narrow) instead of beside it. */
 const STACKED = '(max-aspect-ratio: 1/1)';
 
 const SOURCE_LABEL: Record<ChapterSource, string> = {
-  vtt: 'from .chapters.vtt',
-  chpl: 'embedded (Nero)',
-  'qt-track': 'embedded (QuickTime)',
-  id3: 'embedded (ID3)',
+  vtt: 'de .chapters.vtt',
+  chpl: 'incrustados (Nero)',
+  'qt-track': 'incrustados (QuickTime)',
+  id3: 'incrustados (ID3)',
   none: '',
 };
 
@@ -69,7 +69,7 @@ const pipAllowed = (v: HTMLVideoElement) => {
   return !!document.pictureInPictureEnabled && !v.disablePictureInPicture;
 };
 const PIP_BLOCKED_IOS_APP =
-  'iPhone doesn’t allow picture in picture in apps added to the Home Screen (an Apple limit). Leaving the app keeps the sound playing instead. For a floating mini player, open the site in a Safari tab (files kept in the app aren’t shared with Safari).';
+  'El iPhone no permite imagen en imagen en las apps añadidas a la pantalla de inicio (es un límite de Apple). Al salir de la app el sonido sigue sonando. Para un minirreproductor flotante, abre la web en una pestaña de Safari (los archivos guardados en la app no se comparten con Safari).';
 
 /** Reset a cue's geometry to the movie default (bottom line, centred, full width). */
 function centreCue(c: TextTrackCue) {
@@ -222,7 +222,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           setCaptionsUrl(cu);
         }
       }
-    })().catch((e) => !cancelled && setError(`Couldn't open the file: ${e instanceof Error ? e.message : e}`));
+    })().catch((e) => !cancelled && setError(`No se pudo abrir el archivo: ${e instanceof Error ? e.message : e}`));
     return () => {
       cancelled = true;
       urls.forEach((u) => URL.revokeObjectURL(u));
@@ -383,8 +383,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     setError(
       playabilityProblem(item.name) ??
         (code === 4
-          ? `${ios ? 'iPhone' : 'This browser'} can't play this file (${item.ext.toUpperCase()}). The format or codec isn't supported.`
-          : `Playback failed${el?.error?.message ? `: ${el.error.message}` : '.'}`),
+          ? `${ios ? 'El iPhone' : 'Este navegador'} no puede reproducir este archivo (${item.ext.toUpperCase()}). El formato o el códec no es compatible.`
+          : `Falló la reproducción${el?.error?.message ? `: ${el.error.message}` : '.'}`),
     );
   };
 
@@ -569,7 +569,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     const v = (videoElRef.current ?? mediaRef.current) as PipVideo | null;
     if (!v) return;
     if (!inPip(v) && !pipAllowed(v)) {
-      setPipNote(ios && isStandalone() ? PIP_BLOCKED_IOS_APP : 'This browser doesn’t allow picture in picture for this video.');
+      setPipNote(ios && isStandalone() ? PIP_BLOCKED_IOS_APP : 'Este navegador no permite imagen en imagen con este vídeo.');
       return;
     }
     try {
@@ -580,11 +580,11 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
         // WebKit: its own call is the reliable one on iPhone; check that the mode really changed.
         v.webkitSetPresentationMode('picture-in-picture');
         window.setTimeout(() => {
-          if (!inPip(v)) setPipNote(ios && isStandalone() ? PIP_BLOCKED_IOS_APP : 'Picture in picture didn’t start. Start the video first, then try again.');
+          if (!inPip(v)) setPipNote(ios && isStandalone() ? PIP_BLOCKED_IOS_APP : 'La imagen en imagen no se ha iniciado. Pon el vídeo en marcha primero y vuelve a intentarlo.');
         }, 1500);
       } else await v.requestPictureInPicture();
     } catch (e) {
-      setPipNote(`Picture in picture didn’t start${e instanceof Error && e.message ? ` (${e.message})` : ''}. Start the video first, then try again.`);
+      setPipNote(`La imagen en imagen no se ha iniciado${e instanceof Error && e.message ? ` (${e.message})` : ''}. Pon el vídeo en marcha primero y vuelve a intentarlo.`);
     }
   }, [ios]);
 
@@ -1073,13 +1073,13 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       onPointerMove={(e) => e.pointerType === 'mouse' && poke()}
     >
       <header className="player-top">
-        <button className="icon-btn" onClick={onClose} aria-label="Back to library">
+        <button className="icon-btn" onClick={onClose} aria-label="Volver a la biblioteca">
           <Icon name="back" />
         </button>
         <div className="player-title">
           <h1 title={item.name}>{title}</h1>
           <span className="muted small">
-            {chapters.length ? `Chapter ${chapterIdx + 1} of ${chapters.length}` : chapterSource === 'none' && url ? 'No chapters' : ''}
+            {chapters.length ? `Capítulo ${chapterIdx + 1} de ${chapters.length}` : chapterSource === 'none' && url ? 'Sin capítulos' : ''}
             {chapter ? ` · ${chapter.title}` : ''}
           </span>
         </div>
@@ -1088,14 +1088,14 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             <button
               className={`icon-btn ${quizSettings.playback !== 'off' ? 'on' : ''}`}
               onClick={() => setQuizMenu((o) => !o)}
-              aria-label="Quiz"
+              aria-label="Test"
               aria-expanded={quizMenu}
-              title="Quiz"
+              title="Test"
             >
               <Icon name="quiz" />
             </button>
             {quizMenu && (
-              <div className="popover quiz-menu" role="dialog" aria-label="Quiz">
+              <div className="popover quiz-menu" role="dialog" aria-label="Test">
                 <button
                   className="btn primary"
                   onClick={() => {
@@ -1103,10 +1103,10 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                     onStudy?.(quiz.quiz, quiz.warnings);
                   }}
                 >
-                  Study ({quiz.quiz.items.length} questions)
+                  Estudiar ({quiz.quiz.items.length} preguntas)
                 </button>
                 <fieldset>
-                  <legend className="muted small">Questions during playback</legend>
+                  <legend className="muted small">Preguntas durante la reproducción</legend>
                   {(['off', 'end', 'checkpoints'] as PlaybackMode[]).map((m) => (
                     <label key={m}>
                       <input
@@ -1133,13 +1133,13 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                       void saveSettings(quiz.quiz.id, s);
                     }}
                   />
-                  Must answer (no Skip button)
+                  Hay que responder (sin botón Saltar)
                 </label>
               </div>
             )}
           </div>
         )}
-        <button className="icon-btn" onClick={() => setVr(true)} aria-label="VR mode" title="VR mode">
+        <button className="icon-btn" onClick={() => setVr(true)} aria-label="Modo VR" title="Modo VR">
           <Icon name="vr" />
         </button>
       </header>
@@ -1189,7 +1189,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             onDurationChange={(e) => setDuration(e.currentTarget.duration)}
             onError={onMediaError}
           >
-            {captionsUrl && <track ref={trackElRef} kind="captions" src={captionsUrl} srcLang="und" label="Captions" />}
+            {captionsUrl && <track ref={trackElRef} kind="captions" src={captionsUrl} srcLang="und" label="Subtítulos" />}
           </video>
         ) : null}
         {isVideo ? (
@@ -1260,7 +1260,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                 style={{ background: `linear-gradient(135deg, hsl(${hue} 45% 24%), hsl(${(hue + 40) % 360} 50% 10%))` }}
               >
                 <div className="cover-title">{title}</div>
-                <div className="cover-chapter">{chapter?.title ?? (chapterSource === 'none' && url ? 'No chapters' : '')}</div>
+                <div className="cover-chapter">{chapter?.title ?? (chapterSource === 'none' && url ? 'Sin capítulos' : '')}</div>
               </div>
               {cues.length > 0 && captionsOn && (
                 <p className="transcript" aria-live="polite">
@@ -1280,8 +1280,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           </div>
         )}
         {isVideo && zoom.s > 1.001 && (zoomGesture || !hidden) && (
-          <button className="zoom-pill" onClick={resetZoom} aria-label="Reset zoom">
-            {zoom.s.toFixed(1)}× · Fit
+          <button className="zoom-pill" onClick={resetZoom} aria-label="Quitar zoom">
+            {zoom.s.toFixed(1).replace('.', ',')}× · Ajustar
           </button>
         )}
         {tapFlash && (
@@ -1293,7 +1293,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           <div className="error-box" role="alert">
             <p>{error}</p>
             <button className="btn" onClick={onClose}>
-              Back
+              Volver
             </button>
           </div>
         )}
@@ -1302,7 +1302,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       {pipNote && (
         <div className="toast" role="status">
           <span>{pipNote}</span>
-          <button className="icon-btn" aria-label="Dismiss" onClick={() => setPipNote(null)}>
+          <button className="icon-btn" aria-label="Cerrar aviso" onClick={() => setPipNote(null)}>
             <Icon name="close" />
           </button>
         </div>
@@ -1310,7 +1310,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       {!pipNote && toast && (
         <div className="toast" role="status">
           <span>
-            Resumed at {formatTime(toast.at)}
+            Seguimos en {formatTime(toast.at)}
             {toastChapter ? ` — ${toastChapter.title}` : ''}
           </span>
           <button
@@ -1320,9 +1320,9 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               setToast(null);
             }}
           >
-            Start over
+            Empezar de nuevo
           </button>
-          <button className="icon-btn" aria-label="Dismiss" onClick={() => setToast(null)}>
+          <button className="icon-btn" aria-label="Cerrar aviso" onClick={() => setToast(null)}>
             <Icon name="close" />
           </button>
         </div>
@@ -1331,7 +1331,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       {missed.length > 0 && !prompt && (
         <div className="toast quiz-missed" role="status">
           <span>
-            {missed.length} question{missed.length > 1 ? 's' : ''} came up while the screen was off.
+            {missed.length} pregunta{missed.length > 1 ? 's' : ''} salieron con la pantalla apagada.
           </span>
           <button
             className="btn"
@@ -1341,9 +1341,9 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               setMissed([]);
             }}
           >
-            Answer now
+            Responder ahora
           </button>
-          <button className="icon-btn" aria-label="Dismiss" onClick={() => setMissed([])}>
+          <button className="icon-btn" aria-label="Cerrar aviso" onClick={() => setMissed([])}>
             <Icon name="close" />
           </button>
         </div>
@@ -1376,33 +1376,33 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
         </div>
         <div className="button-row">
           <div className="group">
-            <button className="icon-btn" onClick={prevChapter} aria-label="Previous chapter" title="Previous chapter (Shift+←)">
+            <button className="icon-btn" onClick={prevChapter} aria-label="Capítulo anterior" title="Capítulo anterior (Mayús+←)">
               <Icon name="prev" />
             </button>
-            <button className="icon-btn" onClick={() => skip(-10)} aria-label="Back 10 seconds" title="Back 10 s (←)">
+            <button className="icon-btn" onClick={() => skip(-10)} aria-label="Atrás 10 segundos" title="Atrás 10 s (←)">
               <Icon name="back10" />
             </button>
-            <button className="icon-btn play" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} title="Play/pause (Space)">
+            <button className="icon-btn play" onClick={togglePlay} aria-label={playing ? 'Pausa' : 'Reproducir'} title="Reproducir/pausa (Espacio)">
               <Icon name={playing ? 'pause' : 'play'} />
             </button>
-            <button className="icon-btn" onClick={() => skip(30)} aria-label="Forward 30 seconds" title="Forward 30 s">
+            <button className="icon-btn" onClick={() => skip(30)} aria-label="Adelante 30 segundos" title="Adelante 30 s">
               <Icon name="fwd30" />
             </button>
-            <button className="icon-btn" onClick={nextChapter} aria-label="Next chapter" title="Next chapter (Shift+→)">
+            <button className="icon-btn" onClick={nextChapter} aria-label="Capítulo siguiente" title="Capítulo siguiente (Mayús+→)">
               <Icon name="next" />
             </button>
           </div>
           <button
             className="time"
             onClick={() => setShowRemaining((s) => !s)}
-            aria-label={showRemaining ? 'Showing remaining time; show elapsed' : 'Showing elapsed time; show remaining'}
+            aria-label={showRemaining ? 'Mostrando el tiempo restante; mostrar el transcurrido' : 'Mostrando el tiempo transcurrido; mostrar el restante'}
           >
             {showRemaining ? `−${formatTime(Math.max(0, duration - shownTime))}` : formatTime(shownTime)}
             <span className="muted"> / {formatTime(duration)}</span>
           </button>
           {chapters.length > 0 && (
             <span className="chapter-count muted small">
-              Ch. {chapterIdx + 1}/{chapters.length}
+              Cap. {chapterIdx + 1}/{chapters.length}
             </span>
           )}
           <div className="spacer" />
@@ -1411,15 +1411,15 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               <button
                 className={`speed-btn ${rate !== 1 ? 'on' : ''}`}
                 onClick={() => setSpeedOpen((o) => !o)}
-                aria-label={`Playback speed ${rate.toFixed(1)}×`}
+                aria-label={`Velocidad ${rate.toFixed(1).replace('.', ',')}×`}
                 aria-expanded={speedOpen}
-                title="Speed ([ ] =)"
+                title="Velocidad ([ ] =)"
               >
-                {rate.toFixed(1)}×
+                {rate.toFixed(1).replace('.', ',')}×
               </button>
               {speedOpen && (
-                <div className="popover speed-pop" role="dialog" aria-label="Playback speed">
-                  <button className="icon-btn" onClick={() => setSpeed(rate - 0.1)} aria-label="Slower">
+                <div className="popover speed-pop" role="dialog" aria-label="Velocidad de reproducción">
+                  <button className="icon-btn" onClick={() => setSpeed(rate - 0.1)} aria-label="Más lento">
                     −
                   </button>
                   <input
@@ -1429,23 +1429,23 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                     step={0.1}
                     value={rate}
                     onChange={(e) => setSpeed(Number(e.target.value))}
-                    aria-label="Speed"
+                    aria-label="Velocidad"
                   />
-                  <button className="icon-btn" onClick={() => setSpeed(rate + 0.1)} aria-label="Faster">
+                  <button className="icon-btn" onClick={() => setSpeed(rate + 0.1)} aria-label="Más rápido">
                     +
                   </button>
                   <span className="speed-value" aria-hidden="true">
-                    {rate.toFixed(1)}×
+                    {rate.toFixed(1).replace('.', ',')}×
                   </span>
-                  <button className="btn" onClick={() => setSpeed(1)} aria-label="Normal speed">
-                    Reset
+                  <button className="btn" onClick={() => setSpeed(1)} aria-label="Velocidad normal">
+                    Normal
                   </button>
                 </div>
               )}
             </div>
             {!ios && (
               <div className="volume">
-                <button className="icon-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title="Mute (M)">
+                <button className="icon-btn" onClick={toggleMute} aria-label={muted ? 'Activar sonido' : 'Silenciar'} title="Silenciar (M)">
                   <Icon name={muted || volume === 0 ? 'mute' : 'volume'} />
                 </button>
                 <input
@@ -1455,7 +1455,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                   step={0.05}
                   value={muted ? 0 : volume}
                   onChange={(e) => changeVolume(Number(e.target.value))}
-                  aria-label="Volume"
+                  aria-label="Volumen"
                 />
               </div>
             )}
@@ -1464,13 +1464,13 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                 className={`icon-btn ${captionsOn ? 'on' : ''}`}
                 onClick={() => setCaptionsOn((c) => !c)}
                 aria-pressed={captionsOn}
-                aria-label="Captions"
-                title="Captions"
+                aria-label="Subtítulos"
+                title="Subtítulos"
               >
                 <Icon name="captions" />
               </button>
             )}
-            <button className={`icon-btn ${panel ? 'on' : ''}`} onClick={() => setPanel((p) => !p)} aria-label="Chapters" title="Chapters (C)">
+            <button className={`icon-btn ${panel ? 'on' : ''}`} onClick={() => setPanel((p) => !p)} aria-label="Capítulos" title="Capítulos (C)">
               <Icon name="chapters" />
             </button>
             {item.getPdf && (
@@ -1478,8 +1478,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                 className={`icon-btn ${readOpen ? 'on' : ''}`}
                 onClick={toggleReading}
                 aria-pressed={readOpen}
-                aria-label="Read along"
-                title="Read along: show the text (T)"
+                aria-label="Leer a la vez"
+                title="Leer a la vez: muestra el texto (T)"
               >
                 <Icon name="read" />
               </button>
@@ -1489,14 +1489,14 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                 className={`icon-btn ${pip ? 'on' : ''}`}
                 onClick={() => void togglePip()}
                 aria-pressed={pip}
-                aria-label="Picture in picture"
-                title="Picture in picture (mini player)"
+                aria-label="Imagen en imagen"
+                title="Imagen en imagen (minirreproductor)"
               >
                 <Icon name="pip" />
               </button>
             )}
             {isVideo && (
-              <button className="icon-btn" onClick={toggleFullscreen} aria-label="Fullscreen" title="Fullscreen (F)">
+              <button className="icon-btn" onClick={toggleFullscreen} aria-label="Pantalla completa" title="Pantalla completa (F)">
                 <Icon name={fullscreen ? 'fullscreenExit' : 'fullscreen'} />
               </button>
             )}
@@ -1509,7 +1509,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           <div
             className="reader-split"
             role="separator"
-            aria-label="Drag to resize the text panel"
+            aria-label="Arrastra para cambiar el tamaño del panel de texto"
             onPointerDown={(e) => {
               e.stopPropagation();
               e.currentTarget.setPointerCapture(e.pointerId);

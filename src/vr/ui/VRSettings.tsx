@@ -19,22 +19,22 @@ import { PhonePicker } from './PhonePicker';
 import { VRView } from './VRView';
 import './vr.css';
 
-const ALIGN = ['Bottom', 'Centre', 'Top'];
-const BUTTON = ['None', 'Magnet', 'Touch', 'Indirect touch'];
+const ALIGN = ['Abajo', 'Centro', 'Arriba'];
+const BUTTON = ['Ninguno', 'Imán', 'Toque', 'Toque indirecto'];
 
 function ParamsTable({ p }: { p: DeviceParams }) {
   const mm = (m: number) => `${(m * 1000).toFixed(1)} mm`;
   return (
     <table className="vr-table">
       <tbody>
-        <tr><th>Vendor / model</th><td>{p.vendor} · {p.model}</td></tr>
-        <tr><th>Screen to lens</th><td>{mm(p.screenToLensDistance)}</td></tr>
-        <tr><th>Inter-lens distance</th><td>{mm(p.interLensDistance)}</td></tr>
-        <tr><th>Tray to lens</th><td>{mm(p.trayToLensDistance)}</td></tr>
-        <tr><th>Field of view (L, R, B, T)</th><td>{p.leftEyeFieldOfViewAngles.map((a) => `${a.toFixed(0)}°`).join(', ')}</td></tr>
-        <tr><th>Distortion k</th><td>{p.distortionCoefficients.map((k) => k.toFixed(4)).join(', ') || 'none'}</td></tr>
-        <tr><th>Vertical alignment</th><td>{ALIGN[p.verticalAlignment as VerticalAlignment] ?? p.verticalAlignment}</td></tr>
-        <tr><th>Button</th><td>{BUTTON[p.primaryButton as PrimaryButton] ?? p.primaryButton}</td></tr>
+        <tr><th>Fabricante / modelo</th><td>{p.vendor} · {p.model}</td></tr>
+        <tr><th>Pantalla a lente</th><td>{mm(p.screenToLensDistance)}</td></tr>
+        <tr><th>Distancia entre lentes</th><td>{mm(p.interLensDistance)}</td></tr>
+        <tr><th>Bandeja a lente</th><td>{mm(p.trayToLensDistance)}</td></tr>
+        <tr><th>Campo de visión (izq., der., abajo, arriba)</th><td>{p.leftEyeFieldOfViewAngles.map((a) => `${a.toFixed(0)}°`).join(', ')}</td></tr>
+        <tr><th>Distorsión k</th><td>{p.distortionCoefficients.map((k) => k.toFixed(4)).join(', ') || 'ninguna'}</td></tr>
+        <tr><th>Alineación vertical</th><td>{ALIGN[p.verticalAlignment as VerticalAlignment] ?? p.verticalAlignment}</td></tr>
+        <tr><th>Botón</th><td>{BUTTON[p.primaryButton as PrimaryButton] ?? p.primaryButton}</td></tr>
       </tbody>
     </table>
   );
@@ -64,19 +64,19 @@ export function VRSettings() {
   if (!cfg || !prof) return null;
 
   const addProfile = (params: DeviceParams, note?: string) => {
-    const name = `${params.vendor} ${params.model}`.trim() || 'Imported viewer';
+    const name = `${params.vendor} ${params.model}`.trim() || 'Visor importado';
     const id = `user:${Date.now().toString(36)}`;
     const p: SavedProfile = { id, name, params };
     const profiles = [p, ...cfg.profiles];
     setCfg({ ...cfg, profiles, activeId: id });
     void saveUserProfiles(profiles);
     void saveActiveId(id);
-    setMsg({ text: `Imported “${name}”${note ? ` (${note})` : ''} and made it active.`, kind: 'ok' });
+    setMsg({ text: `«${name}» importado${note ? ` (${note})` : ''} y activado.`, kind: 'ok' });
   };
 
   const importText = (text: string) => {
     const r = parseViewerInput(text);
-    if (r.kind === 'ok') addProfile(r.params, r.builtin ? `built-in ${r.builtin} settings for g.co/cardboard` : undefined);
+    if (r.kind === 'ok') addProfile(r.params, r.builtin ? `ajustes incluidos de ${r.builtin} para g.co/cardboard` : undefined);
     else setMsg({ text: r.message, kind: 'warn' });
   };
 
@@ -93,7 +93,7 @@ export function VRSettings() {
       });
     } catch (e) {
       setScanning(false);
-      setMsg({ text: `Camera not available (${e instanceof Error ? e.message : e}). Try “From photo” instead.`, kind: 'warn' });
+      setMsg({ text: `La cámara no está disponible (${e instanceof Error ? e.message : e}). Prueba «Desde una foto».`, kind: 'warn' });
     }
   };
 
@@ -127,7 +127,7 @@ export function VRSettings() {
   return (
     <div className="vr-settings">
       <section>
-        <h2>Viewer</h2>
+        <h2>Visor</h2>
         <ul className="vr-profiles">
           {cfg.profiles.map((p) => (
             <li key={p.id}>
@@ -142,26 +142,26 @@ export function VRSettings() {
                   }}
                 />
                 <span>{p.name}</span>
-                {p.builtin && <small className="vr-muted"> built-in</small>}
+                {p.builtin && <small className="vr-muted"> incluido</small>}
               </label>
               {!p.builtin && (
                 <span className="vr-row-actions">
                   <button
                     className="vr-link"
                     onClick={() => {
-                      const name = prompt('Name for this viewer', p.name)?.trim();
+                      const name = prompt('Nombre para este visor', p.name)?.trim();
                       if (!name) return;
                       const profiles = cfg.profiles.map((x) => (x.id === p.id ? { ...x, name } : x));
                       setCfg({ ...cfg, profiles });
                       void saveUserProfiles(profiles);
                     }}
                   >
-                    Rename
+                    Cambiar nombre
                   </button>
                   <button
                     className="vr-link danger"
                     onClick={() => {
-                      if (!confirm(`Delete “${p.name}”?`)) return;
+                      if (!confirm(`¿Borrar «${p.name}»?`)) return;
                       const profiles = cfg.profiles.filter((x) => x.id !== p.id);
                       const activeId = cfg.activeId === p.id ? profiles[0].id : cfg.activeId;
                       setCfg({ ...cfg, profiles, activeId });
@@ -169,7 +169,7 @@ export function VRSettings() {
                       void saveActiveId(activeId);
                     }}
                   >
-                    Delete
+                    Borrar
                   </button>
                 </span>
               )}
@@ -177,14 +177,14 @@ export function VRSettings() {
           ))}
         </ul>
 
-        <h3>Import your viewer's QR code</h3>
-        <p className="vr-muted">Gives the same lens settings the Google Cardboard app uses. Works offline.</p>
+        <h3>Importa el código QR de tu visor</h3>
+        <p className="vr-muted">Da los mismos ajustes de lentes que usa la app Google Cardboard. Funciona sin conexión.</p>
         <div className="vr-row">
           <button className="btn primary" onClick={startScan} disabled={scanning}>
-            Scan with camera
+            Escanear con la cámara
           </button>
           <button className="btn" onClick={() => photo.current?.click()}>
-            From photo
+            Desde una foto
           </button>
           <input
             ref={photo}
@@ -197,7 +197,7 @@ export function VRSettings() {
               if (!f) return;
               const text = await decodeQrFromFile(f).catch(() => null);
               if (text) importText(text);
-              else setMsg({ text: 'No QR code found in that picture. Try a closer, sharper photo with the whole code visible.', kind: 'warn' });
+              else setMsg({ text: 'No se ha encontrado ningún código QR en esa imagen. Prueba una foto más cercana y nítida en la que se vea el código entero.', kind: 'warn' });
             }}
           />
         </div>
@@ -213,7 +213,7 @@ export function VRSettings() {
                 setScanning(false);
               }}
             >
-              Cancel
+              Cancelar
             </button>
           </div>
         )}
@@ -225,7 +225,7 @@ export function VRSettings() {
           }}
         >
           <label className="vr-field">
-            <span>Or paste the address</span>
+            <span>O pega la dirección</span>
             <input
               type="url"
               inputMode="url"
@@ -238,12 +238,12 @@ export function VRSettings() {
             />
           </label>
           <button className="btn" type="submit" disabled={!paste.trim()}>
-            Import
+            Importar
           </button>
         </form>
         {msg && <p className={`vr-msg ${msg.kind}`}>{msg.text}</p>}
 
-        <h3>Active viewer: {prof.name}</h3>
+        <h3>Visor activo: {prof.name}</h3>
         <ParamsTable p={prof.params} />
         <div className="vr-row">
           <button
@@ -251,16 +251,16 @@ export function VRSettings() {
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(cfgUrl);
-                setMsg({ text: 'Viewer address copied. Paste it on the other device.', kind: 'ok' });
+                setMsg({ text: 'Dirección del visor copiada. Pégala en el otro dispositivo.', kind: 'ok' });
               } catch {
                 setShowExport(true);
               }
             }}
           >
-            Copy address
+            Copiar dirección
           </button>
           <button className="btn" onClick={() => setShowExport((s) => !s)}>
-            {showExport ? 'Hide QR' : 'Show as QR'}
+            {showExport ? 'Ocultar QR' : 'Mostrar como QR'}
           </button>
         </div>
         {showExport && (
@@ -272,7 +272,7 @@ export function VRSettings() {
       </section>
 
       <section>
-        <h2>Phone screen</h2>
+        <h2>Pantalla del móvil</h2>
         <PhonePicker
           value={cfg.phone}
           onChange={(p) => {
@@ -283,10 +283,10 @@ export function VRSettings() {
       </section>
 
       <section>
-        <h2>Fine-tune for “{prof.name}”</h2>
+        <h2>Ajuste fino para «{prof.name}»</h2>
         <p className="vr-muted">
-          Saved per viewer. Glasses add distance between eye and lens: if you wear them, keep “Shrink to fit” on and reduce the screen size
-          until both edges are visible.
+          Se guarda por visor. Las gafas añaden distancia entre el ojo y la lente: si las llevas, deja «Reducir para que quepa» activado y
+          baja el tamaño de la pantalla hasta que se vean los dos bordes.
         </p>
         {TUNE_PARAMS.map((p) => (
           <label key={p.key} className="vr-slider">
@@ -304,8 +304,8 @@ export function VRSettings() {
           </label>
         ))}
         <div className="vr-field">
-          <span>Screen preset</span>
-          <div className="vr-seg" role="group" aria-label="Screen size preset">
+          <span>Tamaño de pantalla</span>
+          <div className="vr-seg" role="group" aria-label="Tamaño de pantalla">
             {(Object.keys(SCREEN_PRESETS) as ScreenPreset[]).map((k) => (
               <button key={k} className={cfg.scene.preset === k ? 'on' : ''} onClick={() => setPreset(k)}>
                 {SCREEN_PRESETS[k].label}
@@ -315,19 +315,19 @@ export function VRSettings() {
         </div>
         <label className="vr-check">
           <input type="checkbox" checked={tune.shrinkToFit} onChange={(e) => setTune({ shrinkToFit: e.target.checked })} />
-          Shrink to fit (keep the whole screen visible)
+          Reducir para que quepa (se ve la pantalla entera)
         </label>
         <div className="vr-row">
           <button className="btn primary" onClick={() => setTestPattern(true)}>
-            Test pattern in the viewer
+            Imagen de prueba en el visor
           </button>
           <button
             className="btn"
             onClick={() => {
-              if (confirm('Reset fine-tune for this viewer?')) setTune({ ...DEFAULT_TUNE });
+              if (confirm('¿Restablecer el ajuste fino de este visor?')) setTune({ ...DEFAULT_TUNE });
             }}
           >
-            Reset
+            Restablecer
           </button>
         </div>
       </section>

@@ -9,12 +9,12 @@ import { Icon, type IconName } from './Icons';
 export type FileType = 'video' | 'audio' | 'pdf' | 'quiz' | 'practice' | 'source';
 
 export const TYPE_LABEL: Record<FileType, string> = {
-  video: 'Video',
+  video: 'Vídeo',
   audio: 'Audio',
-  pdf: 'Text',
-  quiz: 'Quiz',
-  practice: 'Practice',
-  source: 'Source',
+  pdf: 'Texto',
+  quiz: 'Test',
+  practice: 'Práctica',
+  source: 'Origen',
 };
 const TYPE_ICON: Record<FileType, IconName> = { video: 'video', audio: 'audio', pdf: 'read', quiz: 'quiz', practice: 'practice', source: 'file' };
 const TYPE_ORDER: FileType[] = ['video', 'audio', 'pdf', 'quiz', 'practice', 'source'];
@@ -87,10 +87,10 @@ export function PackView({ title, sub, icon = 'folder', rows: allRows, actions, 
       {sources.length > 0 && study.length > 0 && (
         <div className="pack-tabs" role="tablist">
           <button role="tab" aria-selected={showing === study} className={showing === study ? 'on' : ''} onClick={() => setTab('study')}>
-            Study <span className="muted small">{study.length}</span>
+            Estudio <span className="muted small">{study.length}</span>
           </button>
           <button role="tab" aria-selected={showing === sources} className={showing === sources ? 'on' : ''} onClick={() => setTab('source')}>
-            <Icon name="file" size={14} /> Source <span className="muted small">{sources.length}</span>
+            <Icon name="file" size={14} /> Origen <span className="muted small">{sources.length}</span>
           </button>
         </div>
       )}
@@ -124,7 +124,7 @@ export function PackView({ title, sub, icon = 'folder', rows: allRows, actions, 
 
 /** What travels with a media file, for the detail line. */
 export function sidecarList(m: { getChaptersVtt?: unknown; getCaptionsVtt?: unknown; getPdf?: unknown; getQuizJson?: unknown }): string {
-  return [m.getChaptersVtt && 'chapters', m.getCaptionsVtt && 'captions', m.getPdf && 'read-along text', m.getQuizJson && 'quiz']
+  return [m.getChaptersVtt && 'capítulos', m.getCaptionsVtt && 'subtítulos', m.getPdf && 'texto para leer', m.getQuizJson && 'test']
     .filter(Boolean)
     .join(' · ');
 }

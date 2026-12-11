@@ -51,5 +51,5 @@ export function cueText(t: string): string {
 export function vttToChapters(text: string): Chapter[] {
   return parseVtt(text)
     .sort((a, b) => a.start - b.start)
-    .map((c, i) => ({ start: c.start, end: c.end, title: cueText(c.text).trim() || `Chapter ${i + 1}` }));
+    .map((c, i) => ({ start: c.start, end: c.end, title: cueText(c.text).trim() || `Capítulo ${i + 1}` }));
 }

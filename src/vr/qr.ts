@@ -28,7 +28,7 @@ export async function decodeQrFromFile(file: Blob): Promise<string | null> {
       source = await new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Could not read the image'));
+        img.onerror = () => reject(new Error('No se pudo leer la imagen'));
         img.src = url;
       });
     } finally {

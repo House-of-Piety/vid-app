@@ -18,17 +18,17 @@ export function parseQuiz(text: string): ParseResult {
   try {
     raw = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    throw new QuizError("This quiz file isn't valid JSON.");
+    throw new QuizError('Este archivo de test no es un JSON válido.');
   }
-  if (!isObj(raw) || raw.format !== 'chapter-player-quiz') throw new QuizError("This isn't a Chapter Player quiz file.");
+  if (!isObj(raw) || raw.format !== 'chapter-player-quiz') throw new QuizError('Esto no es un archivo de test de Chapter Player.');
   const version = num(raw.version) ?? 0;
-  if (Math.floor(version) > 1) throw new QuizError(`This quiz file is version ${version}; this app reads version 1. Update the app.`);
+  if (Math.floor(version) > 1) throw new QuizError(`Este archivo de test es de la versión ${version}; esta app lee la versión 1. Actualiza la app.`);
   const id = str(raw.id);
-  if (!id) throw new QuizError('The quiz file has no id.');
+  if (!id) throw new QuizError('El archivo de test no tiene id.');
 
   const chapters: QuizChapter[] = (Array.isArray(raw.chapters) ? raw.chapters : [])
     .filter(isObj)
-    .map((c, i) => ({ index: num(c.index) ?? i + 1, title: str(c.title) ?? `Chapter ${i + 1}`, start: num(c.start) ?? 0 }))
+    .map((c, i) => ({ index: num(c.index) ?? i + 1, title: str(c.title) ?? `Capítulo ${i + 1}`, start: num(c.start) ?? 0 }))
     .sort((a, b) => a.start - b.start);
 
   const d = isObj(raw.defaults) ? raw.defaults : {};
@@ -42,7 +42,7 @@ export function parseQuiz(text: string): ParseResult {
     if (!isObj(r)) continue;
     const itemId = str(r.id);
     if (!itemId || seen.has(itemId)) {
-      warnings.push(`Skipped an item with a missing or repeated id (${itemId ?? '?'}).`);
+      warnings.push(`Se ha saltado un elemento sin id o con el id repetido (${itemId ?? '?'}).`);
       continue;
     }
     const src = isObj(r.source) ? r.source : {};
@@ -59,7 +59,7 @@ export function parseQuiz(text: string): ParseResult {
       const front = str(r.front);
       const back = str(r.back);
       if (!front || !back) {
-        warnings.push(`Skipped flashcard ${itemId}: front or back is missing.`);
+        warnings.push(`Se ha saltado la tarjeta ${itemId}: le falta el anverso o el reverso.`);
         continue;
       }
       items.push({ ...base, type: 'flashcard', front, back, hint: str(r.hint) } satisfies FlashcardItem);
@@ -68,7 +68,7 @@ export function parseQuiz(text: string): ParseResult {
       const choices = Array.isArray(r.choices) ? r.choices.map((c) => String(c)) : [];
       const answer = num(r.answer);
       if (!prompt || choices.length < 2 || answer === undefined || answer < 0 || answer >= choices.length || answer % 1) {
-        warnings.push(`Skipped question ${itemId}: prompt, choices or answer is invalid.`);
+        warnings.push(`Se ha saltado la pregunta ${itemId}: el enunciado, las opciones o la respuesta no son válidos.`);
         continue;
       }
       items.push({ ...base, type: 'choice', prompt, choices, answer, explanation: str(r.explanation), shuffle: r.shuffle !== false } satisfies ChoiceItem);
@@ -76,13 +76,13 @@ export function parseQuiz(text: string): ParseResult {
       calcSkipped++;
       continue;
     } else {
-      warnings.push(`Skipped item ${itemId}: unknown type "${String(r.type)}".`);
+      warnings.push(`Se ha saltado el elemento ${itemId}: tipo desconocido «${String(r.type)}».`);
       continue;
     }
     seen.add(itemId);
   }
-  if (calcSkipped) warnings.push(`${calcSkipped} calculation item(s) skipped: calculations aren't supported in this version yet.`);
-  if (!items.length) throw new QuizError('The quiz file has no usable questions.');
+  if (calcSkipped) warnings.push(`Se han saltado ${calcSkipped} ejercicio(s) de cálculo: esta versión todavía no admite cálculos.`);
+  if (!items.length) throw new QuizError('El archivo de test no tiene preguntas utilizables.');
 
   const media = isObj(raw.media) && str(raw.media.name) ? { name: str(raw.media.name)!, duration: num(raw.media.duration) ?? 0 } : undefined;
   return {
