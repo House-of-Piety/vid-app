@@ -77,6 +77,11 @@ export function Help({ onClose }: { onClose: () => void }) {
             queda en este dispositivo, para ese PDF (por nombre y tamaño), junto al reproductor y abierto solo.
           </li>
           <li>
+            <b>Tamaño de letra:</b> el botón <b>Aa</b> pasa el PDF a modo texto: solo el texto, ajustado al ancho de la pantalla, con A− / A+
+            para elegir el tamaño (se recuerda). No muestra imágenes ni marcas; toca «pág. N» o vuelve a tocar Aa para ver las páginas en ese
+            mismo punto.
+          </li>
+          <li>
             <b>Práctica:</b> una página de práctica <code>.html</code> de un pack se abre dentro de la app, aislada del resto. Su progreso
             se guarda en este dispositivo.
           </li>

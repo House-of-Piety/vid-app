@@ -15,6 +15,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { Icon } from './Icons';
+import { reflow, type TextBlock } from '../lib/pdfText';
+
+/** Text mode: the PDF's text reflowed at a size the reader picks (px). */
+const TEXT_MIN = 13;
+const TEXT_MAX = 36;
+const clampText = (n: number) => Math.max(TEXT_MIN, Math.min(TEXT_MAX, Math.round(n)));
 import {
   COLORS,
   emptyNotes,
@@ -551,6 +557,72 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
   const curCh = chSpots[chapterIdx];
   const pct = `${Math.round(zoom * 100)} %`;
 
+  // ---------- text mode (reflowed text, any size) ----------
+  const [textMode, setTextModeState] = useState(() => localStorage.getItem('readText') === '1');
+  const [textSize, setTextSizeState] = useState(() => clampText(Number(localStorage.getItem('readTextSize')) || 19));
+  const [blocks, setBlocks] = useState<TextBlock[] | null>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const setTextSize = (n: number) => {
+    const v = clampText(n);
+    setTextSizeState(v);
+    localStorage.setItem('readTextSize', String(v));
+  };
+  const setTextMode = (on: boolean) => {
+    setTextModeState(on);
+    localStorage.setItem('readText', on ? '1' : '0');
+    if (on) {
+      setTools(false);
+      setTool(null);
+    } else requestAnimationFrame(() => scrollToPage(page)); // back on the page that was being read
+  };
+  useEffect(() => {
+    if (!textMode || !doc || blocks || !sizes.length) return;
+    let cancelled = false;
+    void Promise.all(sizes.map((_, i) => getLines(i))).then((all) => {
+      if (!cancelled) setBlocks(reflow(all.map((lines, i) => ({ lines, w: sizes[i].w, h: sizes[i].h }))));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [textMode, doc, blocks, sizes, getLines]);
+  useEffect(() => setBlocks(null), [doc]);
+  /** Scroll the text to a page's start (or a chapter heading). */
+  const textTo = useCallback((sel: string, smooth = false) => {
+    const box = textRef.current;
+    const el = box?.querySelector<HTMLElement>(sel);
+    if (box && el) box.scrollTo({ top: el.offsetTop - 8, behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+  // entering text mode (or once the text is ready): the page being read
+  const textPlaced = useRef(false);
+  useEffect(() => {
+    if (!textMode) {
+      textPlaced.current = false;
+      return;
+    }
+    if (blocks && !textPlaced.current) {
+      textPlaced.current = true;
+      requestAnimationFrame(() => textTo(`[data-page="${page}"]`));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textMode, blocks]);
+  const onTextScroll = () => {
+    const box = textRef.current;
+    if (!box) return;
+    let p = 0;
+    for (const m of box.querySelectorAll<HTMLElement>('[data-page]')) {
+      if (m.offsetTop <= box.scrollTop + box.clientHeight / 3) p = Number(m.dataset.page);
+      else break;
+    }
+    if (p !== page) setPage(p);
+    anchor.current = { page: p, frac: 0 };
+  };
+  const goChapterText = () => {
+    const t = chapterTitles[chapterIdx];
+    const i = blocks?.findIndex((b) => b.kind === 'h' && t && norm(b.text).includes(norm(t))) ?? -1;
+    if (i >= 0) textTo(`[data-block="${i}"]`, true);
+    else if (curCh && curCh.page >= 0) textTo(`[data-page="${curCh.page}"]`, true);
+  };
+
   return (
     <aside
       className={`reader${tool ? ' drawing' : ''}`}
@@ -574,7 +646,11 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
         </span>
         {!title && <div className="spacer" />}
         {curCh && curCh.page >= 0 && (
-          <button className="btn reader-now" onClick={() => scrollToPage(curCh.page, curCh.frac, true)} title="Ir al capítulo que está sonando">
+          <button
+            className="btn reader-now"
+            onClick={() => (textMode ? goChapterText() : scrollToPage(curCh.page, curCh.frac, true))}
+            title="Ir al capítulo que está sonando"
+          >
             Capítulo actual
           </button>
         )}
@@ -604,22 +680,48 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
             setTools((t) => !t);
             setTool(null);
           }}
-          disabled={!sizes.length}
+          disabled={!sizes.length || textMode}
           aria-expanded={tools}
           aria-label="Resaltar, subrayar y notas"
           title="Resaltar, subrayar, notas"
         >
           <Icon name="practice" />
         </button>
-        <button className="icon-btn" onClick={() => stepZoom(-1)} disabled={zoom <= MIN_ZOOM} aria-label="Alejar" title="Alejar (o pellizca)">
-          −
+        <button
+          className={`icon-btn reader-aa${textMode ? ' on' : ''}`}
+          onClick={() => setTextMode(!textMode)}
+          disabled={!sizes.length}
+          aria-pressed={textMode}
+          aria-label={textMode ? 'Ver las páginas' : 'Modo texto: elegir el tamaño de letra'}
+          title={textMode ? 'Ver las páginas' : 'Modo texto (tamaño de letra)'}
+        >
+          Aa
         </button>
-        <button className="reader-zoom muted small" onClick={() => commitZoom(1)} title="Volver al ancho de página" aria-label={`Zoom ${pct}, volver al ancho de página`}>
-          {pct}
-        </button>
-        <button className="icon-btn" onClick={() => stepZoom(1)} disabled={zoom >= MAX_ZOOM} aria-label="Acercar" title="Acercar (o pellizca)">
-          +
-        </button>
+        {textMode ? (
+          <>
+            <button className="icon-btn" onClick={() => setTextSize(textSize - 2)} disabled={textSize <= TEXT_MIN} aria-label="Letra más pequeña" title="Letra más pequeña">
+              A−
+            </button>
+            <span className="reader-zoom muted small" aria-label={`Tamaño de letra ${textSize}`}>
+              {textSize}
+            </span>
+            <button className="icon-btn" onClick={() => setTextSize(textSize + 2)} disabled={textSize >= TEXT_MAX} aria-label="Letra más grande" title="Letra más grande">
+              A+
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="icon-btn" onClick={() => stepZoom(-1)} disabled={zoom <= MIN_ZOOM} aria-label="Alejar" title="Alejar (o pellizca)">
+              −
+            </button>
+            <button className="reader-zoom muted small" onClick={() => commitZoom(1)} title="Volver al ancho de página" aria-label={`Zoom ${pct}, volver al ancho de página`}>
+              {pct}
+            </button>
+            <button className="icon-btn" onClick={() => stepZoom(1)} disabled={zoom >= MAX_ZOOM} aria-label="Acercar" title="Acercar (o pellizca)">
+              +
+            </button>
+          </>
+        )}
         {!title && (
           <button className="icon-btn" onClick={onClose} aria-label="Cerrar la lectura" title="Cerrar">
             <Icon name="close" />
@@ -660,6 +762,34 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
           </span>
         </div>
       )}
+      <div className="reader-body">
+      {textMode && (
+        <div className="reader-text" ref={textRef} onScroll={onTextScroll} style={{ fontSize: textSize }} tabIndex={0}>
+          {!blocks ? (
+            <p className="reader-msg">Preparando el texto…</p>
+          ) : (
+            <>
+              <p className="muted small reader-text-note">Solo el texto del PDF, sin imágenes. Toca «pág.» para ver la página original.</p>
+              {blocks.map((b, i) =>
+                b.kind === 'page' ? (
+                  <button key={i} className="reader-text-page muted small" data-page={b.page} onClick={() => setTextMode(false)}>
+                    pág. {b.page + 1}
+                  </button>
+                ) : b.kind === 'h' ? (
+                  <h3 key={i} data-block={i}>
+                    {b.text}
+                  </h3>
+                ) : (
+                  <p key={i} data-block={i}>
+                    {b.text}
+                  </p>
+                ),
+              )}
+              {blocks.every((b) => b.kind === 'page') && <p className="reader-msg">Este PDF no tiene texto (son imágenes o páginas escaneadas).</p>}
+            </>
+          )}
+        </div>
+      )}
       <div
         className="reader-scroll"
         ref={scrollRef}
@@ -694,12 +824,15 @@ export function ReadAlong({ getPdf, docKey, chapterTitles, chapterIdx, onClose, 
           </div>
         )}
       </div>
+      </div>
       {listOpen && (
         <NotesList
           notes={notes}
           onGo={(p, y) => {
             setListOpen(false);
-            scrollToPage(p, Math.max(0, y - 0.08), true);
+            // bookmarks and marks are on the pages: in text mode, jump to that page's text
+            if (textMode) textTo(`[data-page="${p}"]`, true);
+            else scrollToPage(p, Math.max(0, y - 0.08), true);
           }}
           onClose={() => setListOpen(false)}
         />
