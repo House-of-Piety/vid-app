@@ -1888,13 +1888,55 @@ details.pack > summary {
   text-align: center;
   text-wrap: balance;
 }
+.short-seek {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  z-index: 3;
+  cursor: pointer;
+  touch-action: none;
+}
 .short-bar {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.15);
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: height 0.15s;
+}
+.short-seek.on .short-bar,
+.short-seek:hover .short-bar {
+  height: 7px;
+}
+.short-bar i {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.short-seek.on .short-bar i,
+.short-seek:hover .short-bar i {
+  opacity: 1;
+}
+.short-seek-time {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 .short-bar span {
   display: block;
@@ -1904,7 +1946,7 @@ details.pack > summary {
 .short-actions {
   position: absolute;
   right: calc(12px + var(--safe-r));
-  bottom: 22px;
+  bottom: 38px;
   display: flex;
   gap: 8px;
   z-index: 2;
@@ -1916,7 +1958,7 @@ details.pack > summary {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 70px;
+  bottom: 86px;
   text-align: center;
   color: var(--fg-3);
   font-size: 13px;

@@ -290,7 +290,40 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
     else v.pause();
   };
 
-  // keyboard (PC): arrows / j k move, space plays / pauses
+  /** Jump inside the active clip (progress bar, ±10 s buttons, ←/→ keys). */
+  const seekTo = (t: number) => {
+    const v = videoRef.current;
+    if (!v || !clip) return;
+    const to = Math.max(clip.start, Math.min(clip.end - 0.25, t));
+    v.currentTime = to;
+    setTime(to);
+    if (ended) {
+      setEnded(false);
+      play();
+    }
+  };
+  const [scrub, setScrub] = useState<number | null>(null);
+  const barFrac = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  };
+  const onBarDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (!clip) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const f = barFrac(e);
+    setScrub(f);
+    seekTo(clip.start + f * (clip.end - clip.start));
+  };
+  const onBarMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (scrub === null || !clip) return;
+    const f = barFrac(e);
+    setScrub(f);
+    seekTo(clip.start + f * (clip.end - clip.start));
+  };
+  const onBarUp = () => setScrub(null);
+
+  // keyboard (PC): arrows / j k move, space plays / pauses, ←/→ 5 s back / forward
   useEffect(() => {
     if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
@@ -298,6 +331,8 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
       if (['ArrowDown', 'PageDown', 'j'].includes(e.key)) (e.preventDefault(), go(1));
       else if (['ArrowUp', 'PageUp', 'k'].includes(e.key)) (e.preventDefault(), go(-1));
       else if (e.key === ' ' && clip) (e.preventDefault(), toggle());
+      else if (e.key === 'ArrowLeft' && clip) (e.preventDefault(), seekTo(time - 5));
+      else if (e.key === 'ArrowRight' && clip) (e.preventDefault(), seekTo(time + 5));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -396,6 +431,16 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                   )}
                   {isActive && ended && <div className="short-hint">Desliza hacia arriba para el siguiente · toca para volver a verlo</div>}
                   <div className="short-actions" onClick={(e) => e.stopPropagation()}>
+                    {isActive && (
+                      <>
+                        <button className="btn small-btn" aria-label="Retroceder 10 segundos" onClick={() => seekTo(time - 10)}>
+                          −10 s
+                        </button>
+                        <button className="btn small-btn" aria-label="Avanzar 10 segundos" onClick={() => seekTo(time + 10)}>
+                          +10 s
+                        </button>
+                      </>
+                    )}
                     <button
                       className="btn small-btn"
                       onClick={() => {
@@ -406,8 +451,29 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
                       <Icon name="play" size={16} /> Ver desde aquí
                     </button>
                   </div>
-                  <div className="short-bar">
-                    <span style={{ width: `${pos * 100}%` }} />
+                  <div
+                    className={`short-seek ${isActive && scrub !== null ? 'on' : ''}`}
+                    role="slider"
+                    aria-label="Posición en el short"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(c.clip.end - c.clip.start)}
+                    aria-valuenow={Math.round(pos * (c.clip.end - c.clip.start))}
+                    aria-valuetext={`${formatTime(pos * (c.clip.end - c.clip.start))} de ${formatTime(c.clip.end - c.clip.start)}`}
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={isActive ? onBarDown : undefined}
+                    onPointerMove={isActive ? onBarMove : undefined}
+                    onPointerUp={isActive ? onBarUp : undefined}
+                    onPointerCancel={isActive ? onBarUp : undefined}
+                  >
+                    {isActive && scrub !== null && (
+                      <span className="short-seek-time">
+                        {formatTime(pos * (c.clip.end - c.clip.start))} / {formatTime(c.clip.end - c.clip.start)}
+                      </span>
+                    )}
+                    <div className="short-bar">
+                      <span style={{ width: `${pos * 100}%` }} />
+                      <i style={{ left: `${pos * 100}%` }} />
+                    </div>
                   </div>
                 </section>
               );
