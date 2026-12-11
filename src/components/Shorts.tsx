@@ -4,7 +4,7 @@
  * One <video> element plays every card (so iOS lets it play after the first tap); it sits over the active card.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { listImported, importedToMedia, isDocItem } from '../lib/importStore';
+import { listImported, importedToMedia, isDocItem, type ImportedItem } from '../lib/importStore';
 import { baseOf, type MediaItem } from '../lib/media';
 import { parseVtt, cueText, vttToChapters, type Chapter, type Cue } from '../lib/chapters';
 import { parseQuiz } from '../lib/quiz/parse';
@@ -55,6 +55,14 @@ function roundFrom(all: Source[], seen: Record<string, number>, prog: Map<string
   return buildRound(srcs, seen, prog, round, { clips: st.clips, quizEvery: st.quizEvery, quizCount: st.quizCount });
 }
 
+/** Changes whenever a kept item is added, removed or gets new sidecars (Update). */
+function keptSignature(all: ImportedItem[]): string {
+  return all
+    .map((i) => `${i.id}:${i.files.map((f) => `${f.role}${f.size}`).join(',')}`)
+    .sort()
+    .join('|');
+}
+
 export function Shorts({ visible, onOpen, onHome }: Props) {
   const [sources, setSources] = useState<Source[] | null>(null);
   const [cards, setCards] = useState<FeedCard[]>([]);
@@ -80,10 +88,14 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
   const scrollTo = useRef<number | null>(null);
   /** The Shorts settings the feed was built with: rebuilt from round 1 when they change. */
   const builtWith = useRef('');
+  /** What was kept when the feed was loaded (ids + files): reloaded when a pack is kept, updated or deleted. */
+  const keptWith = useRef('');
 
   // ------------------------------------------------------------------ load the kept packs
   const load = useCallback(async () => {
-    const kept = (await listImported()).filter((i) => !isDocItem(i)).map(importedToMedia);
+    const all = await listImported();
+    keptWith.current = keptSignature(all);
+    const kept = all.filter((i) => !isDocItem(i)).map(importedToMedia);
     // one file per base name and pack: the video if there is one (the audio is the same narration)
     const chosen = new Map<string, MediaItem>();
     for (const m of kept) {
@@ -127,8 +139,16 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
 
   useEffect(() => {
     if (!visible) return;
-    if (sources === null) void load();
-    else if (builtWith.current !== feedKey(loadShortsSettings())) {
+    if (sources === null) {
+      void load();
+      return;
+    }
+    let cancelled = false;
+    void listImported().then((all) => {
+      // packs kept, updated or deleted since the feed was built (Home, Online packs): load them again
+      if (!cancelled && keptSignature(all) !== keptWith.current) void load();
+    });
+    if (builtWith.current !== feedKey(loadShortsSettings())) {
       // settings changed while away: start a fresh feed with them
       builtWith.current = feedKey(loadShortsSettings());
       setStats({});
@@ -136,6 +156,9 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
       setActive(0);
       feedRef.current?.scrollTo({ top: 0 });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [visible, sources, load, progress]);
 
   const sourceOf = useMemo(() => {

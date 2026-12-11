@@ -2265,3 +2265,8 @@ details.pack > summary {
   font-weight: 700;
   font-size: 15px;
 }
+.zip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

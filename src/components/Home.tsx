@@ -519,13 +519,19 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const packSub = (n: number, size: number, extra = '') => `${n} archivo${n === 1 ? '' : 's'} · ${formatBytes(size)}${extra}`;
   const zipBtn = (pack: Pack) => (
     <button
-      className="icon-btn"
+      className="btn small-btn zip-btn"
       aria-label={`Guardar ${pack.title} como zip`}
-      title="Guardar el pack entero como un zip"
+      title="Guardar el pack entero como un zip en el dispositivo (Archivos, Descargas…)"
       disabled={!!packBusy}
       onClick={() => void savePackZip(pack)}
     >
-      {packBusy?.key === pack.key && packBusy.what === 'zip' ? <span className="small">{Math.round(packBusy.p * 100)}%</span> : <Icon name="download" />}
+      {packBusy?.key === pack.key && packBusy.what === 'zip' ? (
+        `${Math.round(packBusy.p * 100)}%`
+      ) : (
+        <>
+          <Icon name="download" size={16} /> Zip
+        </>
+      )}
     </button>
   );
 
