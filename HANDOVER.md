@@ -20,6 +20,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-11 — PDF on its own: toolbar no longer hidden under the iPhone status bar (two rows on phones); **Aa** text mode with A− / A+ text size.
 - 2026-12-11 — Shorts: tap / drag the progress bar to rewind or advance; −10 s / +10 s buttons.
 - 2026-12-11 — Shorts: the MP4's own subtitles are switched off; Ajustes «Dónde se ven los subtítulos» (debajo / sobre el vídeo / los dos / ninguno).
 - 2026-12-11 — Shorts: «Preguntas en cada repaso» (default 4) in Ajustes.
