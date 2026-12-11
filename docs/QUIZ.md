@@ -45,6 +45,8 @@ Times are plain seconds (numbers) — quizmake converts from VTT.
 
 - **`flashcard`**: `front`, `back`, optional `hint`. Flip, then self-grade Again / Hard / Good / Easy.
 - **`choice`**: `prompt`, `choices[]`, `answer` (index), `explanation`; `shuffle` (default true). True/false is `choice` with `choices: ["Verdadero","Falso"]` and `shuffle: false`.
+- **`multi`** (2026-12-11): select all that apply. `prompt`, `choices[]`, `answers` (array of indexes, may be empty: none right), `explanation`, `shuffle` (default true). The user marks any number of options (no minimum or maximum) and taps «Comprobar»; right = exactly the right set (Good), else Again; missed right options are shown. Older app versions skip `multi` items with a warning.
+- In Study the user picks which **kinds** appear (Tarjetas = flashcard, Test = choice with one answer, Verdadero o falso = two-option choice whose options are Verdadero/Falso/True/False, Varias correctas = multi), how many of each in a random round, and the order (mixed, or kind by kind in a chosen order): `lib/quiz/mix.ts`, localStorage `studyMix`.
 - **`calc`**: calculation template (section 2).
 
 ### Full example

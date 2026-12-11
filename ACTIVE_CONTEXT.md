@@ -2,6 +2,7 @@
 
 ## What's live
 
+- **2026-12-11 (newest)** — «Varias correctas» question type; Study lets you choose question types, how many of each and their order (also in Ajustes). quizmake now writes far more items; existing packs need their quizzes remade to get them.
 - **2026-12-11 (latest)** — Shorts skip each video's title page by default; Ajustes lets you untick chapters per pack and make each short a whole chapter.
 - **2026-12-11 (later)** — Ajustes tab (fifth tab): choose which kept packs go into Shorts and their priority, shorts per round, quiz card frequency; checkpoint questions asked 20 s later by default and at the end of the sentence (configurable). Pushed to main (deploys).
 - **Live now: `a62c0c4` (2026-12-11)** — the app is in Castellano, with the bottom tab bar (Inicio · Shorts · Buscar · En este dispositivo) and the Shorts feed. Deploy run finished successfully; the live page serves `lang="es"`.

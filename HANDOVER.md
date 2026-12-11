@@ -20,6 +20,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-11 — «Varias correctas» questions (`multi`), Study «Tipos de pregunta» (which types, how many, mixed or by type in order; also in Ajustes); quizmake: Thorough ≈ 26 items per 5 min with select-all.
 - 2026-12-11 — Shorts: «Saltar la portada» (default on), chapters per pack in Ajustes, «Un capítulo entero» per short.
 - 2026-12-11 — Ajustes tab (Shorts packs, priority, round size, quiz frequency; checkpoint question delay + wait for the end of the sentence); quizmake places checkpoints after the explanation.
 - 2026-12-11 — Whole app in Castellano (Spain, «tú», decimal comma); `lang="es"`; rule recorded in CLAUDE.md (`a62c0c4`).
@@ -55,6 +56,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] Update User's installed quizmake skill from `skills/quizmake/` (checkpoints after the explanation).
 - [x] Settings tab: Shorts packs / priority / round size / quiz frequency, checkpoint delay (2026-12-11).
 - [x] Shorts: skip the title page, choose chapters per pack, whole chapter per short (2026-12-11).
+- [x] Select-all questions, Study type mix (types / how many / order), quizmake writes many more items (2026-12-11).
+- [ ] Remake the quizzes of the existing packs with the new quizmake (many more items, select-all) and push them to Remote; update User's installed quizmake / study skills from `skills/` (User).
 - [ ] Try Shorts, the new Home and Search on the iPhone; report what feels wrong (User).
 - [ ] Exam simulator: User will describe it; design and build in Castellano.
 - [ ] Shorts phase B: `shorts.json` from Kokoromake (curated clips, titles, images, timeline facts) when User wants it.

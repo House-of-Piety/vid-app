@@ -43,7 +43,7 @@ Defaults:
 | Output | One file with chapters (one video) | `"output": "chapters"` |
 | Video | Yes | `"video": true` |
 | Subtitles | Separate (switchable track + `.captions.vtt`) | `"subs": "separate"` |
-| Quiz amount / types | Normal (3–5 per chapter), Mixed | — |
+| Quiz amount / types | Thorough (about 26 items per 5 min: flashcards, one-answer, true/false, select-all), Mixed | — |
 | In-video quiz | Checkpoints | `defaults.playback: "checkpoints"` |
 | During playback | Can skip | `defaults.mustAnswer: false` |
 
