@@ -2,6 +2,10 @@
 
 ## Last session
 
+2026-12-10 / 12-11 (continued) — User's iPhone showed far more storage used than kept (25 GB, then 69 GB, vs ~1.4 GB kept): added a storage check and a **Limpiar** button (`lib/storageReport.ts`) that removed ~60 GB of leftovers from interrupted Keeps and downloads; ~4.6 GB the page can't see remains. Added durations to media rows and Video / Audio totals per pack (`lib/durations.ts`). Renamed the Tema 5 pack on Remote to "Historia del Diseño - Tema 5 - Bauhaus". Built, on a `shorts` branch then merged and deployed: a bottom tab bar (Inicio · Shorts · Buscar · En este dispositivo), Home sub-tabs Guardado en la app / En línea, filters Todo · Vídeos · Audio · Documentos, sort by name / recently added / time spent (new per-pack time counter), and **Shorts**: 30–60 s clips cut from the captions of kept packs, mixed across temas, a quiz card every 4 clips, an end card per round. Then translated the whole app into Castellano, now the rule for all future work (CLAUDE.md). Live at `a62c0c4`. All checked in desktop Chrome at phone size; nothing of this on the iPhone yet. User will ask about an exam simulator next.
+
+Earlier:
+
 2026-12-10 — Made six study packs (Historia del Diseño Temas 0, 1, 2, 3, 6, 7) with the study skill on the ProDesk and pushed them to the Remote repo; removed the old Tema 4 pack (Sample kept for the live test). Then added to the app's PDF viewer: free pinch / Ctrl+wheel zoom, page bookmarks with a list, highlight / underline / notes stored on the device (`lib/pdfNotes.ts`, `ReadAlong.tsx`). Checked in desktop Chrome only. Answered whether a Kindle Paperwhite 2024 could run the app: no (jailbreak is firmware-limited, the e-ink browser can't run the app, no video); suggested an iPad with Guided Access (or an Android tablet in kiosk mode) for a distraction-free bigger screen. Ported two Kokoromake fixes into `skills/kokoromake/` (HTML sources in the marked PDF, Windows temp-file crash; title ≤ 55 characters).
 
 Earlier:
@@ -16,6 +20,11 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-11 — Whole app in Castellano (Spain, «tú», decimal comma); `lang="es"`; rule recorded in CLAUDE.md (`a62c0c4`).
+- 2026-12-11 — Bottom tab bar, new Home (sub-tabs, type filter, sort by time spent), Search over kept + online packs, On device tab, Shorts feed (`b2dfeda`; `lib/shorts.ts`, `lib/packTime.ts`, `Shorts.tsx`, `TabBar.tsx`, `tests/shorts.test.ts`).
+- 2026-12-10 — Durations on media rows; Video / Audio totals per pack and for everything kept (`714ef42`).
+- 2026-12-10 — Storage report + Limpiar (`86b9ecf`, `714ef42`).
+- 2026-12-10 — Remote: Tema 5 renamed to the full "Historia del Diseño - Tema 5 - Bauhaus" (`2d0f896`).
 - 2026-12-10 — PDF viewer: pinch / Ctrl+wheel zoom 40–600 %, bookmarks + list, highlight / underline (snap to text lines) / notes, stored per PDF in IndexedDB; Help text; `tests/pdfNotes.test.ts`.
 - 2026-12-10 — `skills/kokoromake/`: make_source_pdf.py handles `.html` sources and no longer crashes cleaning its temp folder on Windows; title length limit documented.
 - 2026-12-10 — Remote repo: Historia Temas 0, 1, 2, 3, 6, 7 added; old Tema 4 pack removed (v2 kept); Sample kept.
@@ -40,6 +49,13 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
+- [ ] Try Shorts, the new Home and Search on the iPhone; report what feels wrong (User).
+- [ ] Exam simulator: User will describe it; design and build in Castellano.
+- [ ] Shorts phase B: `shorts.json` from Kokoromake (curated clips, titles, images, timeline facts) when User wants it.
+- [ ] Check whether the ~4.6 GB the app can't see drops after fully closing the app on the iPhone (User).
+- [x] Whole app in Castellano (2026-12-11).
+- [x] Tab bar, new Home, Search, On device, Shorts (2026-12-11).
+- [x] Durations and totals; storage clean-up (2026-12-10).
 - [ ] Try the PDF zoom / bookmarks / highlights / notes on the iPhone, beside the player and on their own (User).
 - [ ] Decide on Tema 2's two corrected facts (keep corrections or match the text).
 - [ ] Update User's installed kokoromake / study skills from `skills/` (claude.ai plugin is older).
@@ -68,6 +84,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Needs testing
 
+- [ ] iPhone: Shorts — first clip ("Toca para reproducir" or plays), next clips start by themselves, swipe snapping, quiz card, "Ver desde aquí" and back, end card.
+- [ ] iPhone: tab bar above the home indicator; Home sub-tabs, filters, sort; Search.
 - [ ] iPhone: pinch zoom in a PDF (no page zoom), one-finger highlight with a tool on, two-finger scroll while a tool is on, note editor with the keyboard, marks still there after reopening the PDF (on its own and from the player).
 
 - [ ] Online packs with a real token: PC (Chrome/Edge) and iPhone; a pack over 90 MiB (split into parts) on both.
@@ -91,6 +109,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Risks
 
+- Shorts plays every clip through one shared `<video>` so iOS lets it start without a new tap; untested on iOS — if it fails, clips may need a tap each.
+- The time-spent counter starts at zero from 2026-12-11; packs listened to before show "0 min".
 - Remote repo only grows (git keeps deleted packs in history); GitHub wants repos well under 5 GB. If it gets too big, make a fresh repo.
 - The token sits in the app's IndexedDB on each device; it can only read Remote. Revoke it on GitHub if a device is lost.
 - Wake Lock doesn't work in home-screen web apps before iOS 18.4 — the screen may dim in VR on older iOS.

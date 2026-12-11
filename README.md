@@ -1,5 +1,7 @@
 # Chapter Player
 
+The app's interface is in Castellano (Spain); see CLAUDE.md.
+
 An offline-first web app (PWA) that plays local audio and video files with chapter marks, jumps to any chapter, and always resumes where you left off. Dark, dense, keyboard-friendly player UI, plus a VR mode for watching with an iPhone in a Cardboard-style viewer.
 
 - Runs on **Windows** (Edge/Chrome, installed as an app) and **iPhone** (Safari → Share → Add to Home Screen).
@@ -16,6 +18,9 @@ Live: <https://house-of-piety.github.io/vid-app/>
 - Seek bar with chapter ticks and a time + chapter tooltip, chapters drawer (PC) / bottom sheet (iPhone), speed 0.5×–3× per file, captions.
 - Lock screen / headphone controls (Media Session): play/pause, ±10/30 s, previous/next **chapter**.
 - Library: "Open folder" on PC (remembered between launches), "Open file(s)" everywhere, drag and drop.
+- Bottom tabs: **Inicio** (Guardado en la app / En línea, filter Todo · Vídeos · Audio · Documentos, sort by name, recently added or time spent), **Shorts**, **Buscar** (kept and online packs, file names too), **En este dispositivo** (files opened from the phone or a folder).
+- **Shorts**: 30–60 s clips cut from the captions of kept packs at sentence ends, mixed across packs, a quiz question every 4 clips, an end card after each round of 12 (no endless feed); "Ver desde aquí" opens the full video at that moment.
+- Media rows show durations; packs show Video / Audio totals.
 - "Keep in app": copy a file and its .vtt files into app storage so it reopens with one tap, even offline on iPhone.
 - VR mode: stereo virtual screen with lens-distortion correction that uses the same viewer profile as the Google Cardboard app (scan the viewer's QR code), head tracking, in-VR controls (gaze, tap, or a VR Box / Bluetooth game-controller remote), test pattern and fine-tuning. The phone model defaults to iPhone 13 Pro.
 

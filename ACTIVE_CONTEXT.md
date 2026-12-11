@@ -1,7 +1,8 @@
-# Active context — 2026-12-10
+# Active context — 2026-12-11
 
 ## What's live
 
+- **Live now: `a62c0c4` (2026-12-11)** — the app is in Castellano, with the bottom tab bar (Inicio · Shorts · Buscar · En este dispositivo) and the Shorts feed. Deploy run finished successfully; the live page serves `lang="es"`.
 - https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `11103b2` or later — every push deploys). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
 - `House-of-Piety/Video-control` (private) holds the same code plus the handover docs. vid-app was redeployed at `b5b7dcf` (centred captions, speed panel on phones, pinch zoom). Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03). Study zips deployed at `6f24348`; background play for video (PiP + audio hand-off) deployed at `809f516` for User's iPhone test. From 2026-12-03 every `git push` also deploys (origin has a second push URL for vid-app; see CLAUDE.md).
 
@@ -30,7 +31,16 @@
 
 - Study packs (2026-12-10): Historia del Diseño Temas 0, 1, 2, 3, 6, 7 made with the study skill (1:1 text, every slide and text-PDF photo shown, captions of works narrated, quizzes 39–56 items) and pushed to the Remote repo under `Historia/`. Old Tema 4 pack removed from Remote (v2 stays); Sample kept (the live test uses it).
 
+- Storage clean-up (2026-12-10, `86b9ecf`, `714ef42`): User's iPhone showed 25 GB → 69 GB used with ~1.4 GB kept; **Limpiar** removed ~60 GB of leftovers from interrupted Keeps / downloads. Afterwards 6.0 GB used vs 1.4 GB kept with nothing left to clean (space the page can't see).
+- Durations on media rows and Video / Audio totals per pack (2026-12-10, `714ef42`); checked in desktop Chrome.
+- Remote: Tema 5 renamed to "Historia del Diseño - Tema 5 - Bauhaus" (Remote `2d0f896`). User then kept all Temas 0–7 on the iPhone.
+- Tabs + Shorts (2026-12-11, `b2dfeda`) and the Castellano translation (`a62c0c4`): checked in desktop Chrome at 375×812 with two real packs (Tema 0, Tema 5): clips play with captions, quiz card after 4 clips, wrong answer offers the explaining part, end card + "Otra ronda", "Ver desde aquí" opens the player at that moment and Back returns to the same card, filters, sort by time spent, search. `npm test`: 111 pass.
+
 ## Not verified (to check)
+
+- Shorts on a real iPhone: does the first clip need "Toca para reproducir", do the following clips then start by themselves (one shared `<video>`), scroll-snap feel, captions size.
+- The new tab bar and Home layout on the iPhone (safe area at the bottom, sort menu wrapping).
+- Whether the 4.6 GB that Limpiar can't see drops after fully closing and reopening the app on the iPhone.
 
 - PDF zoom / bookmarks / annotations on a real iPhone (real pinch, one-finger drawing with a tool on, note editor keyboard) and inside the player's read-along panel at phone sizes.
 - The new Historia packs opened from Online packs in the app (only the pushes were checked).
@@ -60,7 +70,8 @@
 
 ## Next steps, in order
 
-0. User: open the new Historia packs (Online packs → Refresh → Historia) and try the PDF zoom / bookmarks / highlights on the iPhone; report what feels wrong.
+0. User: reload the app on the iPhone (update banner → «Recargar»), try Shorts, the new Home (sub-tabs, filters, sort) and the PDF tools, and report what feels wrong.
+0. User will ask about an **exam simulator** next (mentioned 2026-12-11; nothing designed yet). Write it in Castellano from the start.
 
 1. User makes a fine-grained token (House-of-Piety/Remote, Contents: Read-only; steps in the Remote README) and connects it in the app on PC and iPhone.
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
@@ -70,6 +81,9 @@
 5. Optional: bump GitHub Actions to Node-24 versions when available.
 
 ## Open questions for User
+
+- Exam simulator: what it should do (waiting for User's description).
+- Shorts phase B (not started): a `shorts.json` per pack made on the PC by Kokoromake (curated cut points, a title per short, the original images, timeline facts) for better clips and image / timeline cards. User chose "A first".
 
 - Tema 2 narration corrects two facts in the professor's text (Second Amendment, not "5ª Enmienda"; Bell was Scottish-born, not English). Keep the corrections or match the text?
 
