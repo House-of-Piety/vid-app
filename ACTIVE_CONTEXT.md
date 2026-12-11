@@ -2,6 +2,7 @@
 
 ## What's live
 
+- **2026-12-11 (latest)** — Shorts skip each video's title page by default; Ajustes lets you untick chapters per pack and make each short a whole chapter.
 - **2026-12-11 (later)** — Ajustes tab (fifth tab): choose which kept packs go into Shorts and their priority, shorts per round, quiz card frequency; checkpoint questions asked 20 s later by default and at the end of the sentence (configurable). Pushed to main (deploys).
 - **Live now: `a62c0c4` (2026-12-11)** — the app is in Castellano, with the bottom tab bar (Inicio · Shorts · Buscar · En este dispositivo) and the Shorts feed. Deploy run finished successfully; the live page serves `lang="es"`.
 - https://house-of-piety.github.io/vid-app/ — deployed from `House-of-Piety/vid-app` (commit `11103b2` or later — every push deploys). Loads, registers the service worker and precaches the app; the second load is served by the service worker.
