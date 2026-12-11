@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { askTimes, crossedCheckpoints, endsSentence } from '../src/lib/quiz/trigger';
-import { buildRound, type Clip, type PackSource } from '../src/lib/shorts';
+import { buildRound, introEnd, makeClips, type Clip, type PackSource } from '../src/lib/shorts';
 import type { QuizItem } from '../src/lib/quiz/types';
 
 const item = (id: string, end: number, checkpoint?: number): QuizItem => ({
@@ -69,5 +69,37 @@ describe('Shorts settings in buildRound', () => {
     }
     expect(count.A).toBeGreaterThan(count.B * 1.5);
     expect(count.A).toBeGreaterThan(count.C * 1.5);
+  });
+});
+
+describe('title page and whole-chapter shorts', () => {
+  // title page: 5 cues back to back (0–10 s), a pause, then narration with a pause after every 3rd cue
+  const title = Array.from({ length: 5 }, (_, i) => ({ start: i * 2, end: (i + 1) * 2, text: `Título ${i}.` }));
+  const body = Array.from({ length: 60 }, (_, i) => {
+    const start = 10.5 + i * 4 + Math.floor(i / 3) * 0.5;
+    return { start, end: start + 4, text: (i + 1) % 3 === 0 ? 'fin.' : 'sigue' };
+  });
+  const all = [...title, ...body];
+  const chs = [
+    { start: 0, end: 130, title: 'Uno' },
+    { start: 130, end: 300, title: 'Dos' },
+  ];
+
+  it('finds the end of the title page (first pause), only near the start', () => {
+    expect(introEnd(all)).toBe(10);
+    expect(introEnd(all.map((c) => ({ ...c, start: c.start + 50, end: c.end + 50 })))).toBe(0);
+  });
+  it('skipIntro leaves the title page out of the first clip', () => {
+    expect(makeClips('m', all, chs)[0].start).toBe(0);
+    expect(makeClips('m', all, chs, { skipIntro: true })[0].start).toBe(10.5);
+  });
+  it('wholeChapter makes one short per chapter, to the chapter end', () => {
+    const c = makeClips('m', all, chs, { wholeChapter: true, skipIntro: true });
+    expect(c.map((x) => [x.chapterTitle, x.start, x.end])).toEqual([
+      ['Uno', 10.5, 131], // its last line starts at 127 and runs past the chapter mark
+      ['Dos', body.find((b) => b.start >= 130)!.start, 300],
+    ]);
+    expect(c[0].key).toBe('m|ch0');
+    expect(c.every((x) => x.of === 2)).toBe(true);
   });
 });

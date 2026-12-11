@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { importedToMedia, isDocItem, listImported } from '../lib/importStore';
+import { vttToChapters } from '../lib/chapters';
 import { packOfFolder } from '../lib/packTime';
 import {
   loadQuizTiming,
@@ -27,6 +28,8 @@ interface PackInfo {
   pack: string;
   /** Has at least one media file with subtitles (shorts are cut from them). */
   shorts: boolean;
+  /** Chapter titles of its media with subtitles, in order, no repeats. */
+  chapters: string[];
 }
 
 const PRIORITIES: Priority[] = ['low', 'normal', 'high'];
@@ -35,21 +38,31 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
   const [packs, setPacks] = useState<PackInfo[] | null>(null);
   const [shorts, setShorts] = useState(loadShortsSettings);
   const [timing, setTiming] = useState(loadQuizTiming);
+  /** Pack whose chapter list is open. */
+  const [openPack, setOpenPack] = useState<string | null>(null);
 
   // the kept packs can change between visits
   useEffect(() => {
     if (!visible) return;
     let cancelled = false;
     void listImported()
-      .then((items) => {
-        const m = new Map<string, boolean>();
-        for (const it of items) {
+      .then(async (items) => {
+        const m = new Map<string, PackInfo>();
+        const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+        for (const it of sorted) {
           if (isDocItem(it)) continue;
           const media = importedToMedia(it);
           const p = packOfFolder(media.folder);
-          m.set(p, (m.get(p) ?? false) || !!media.getCaptionsVtt);
+          const info = m.get(p) ?? { pack: p, shorts: false, chapters: [] };
+          m.set(p, info);
+          if (!media.getCaptionsVtt) continue;
+          info.shorts = true;
+          if (media.getChaptersVtt) {
+            const titles = vttToChapters(await (await media.getChaptersVtt()).text().catch(() => '')).map((c) => c.title);
+            for (const t of titles) if (!info.chapters.includes(t)) info.chapters.push(t);
+          }
         }
-        if (!cancelled) setPacks([...m].map(([pack, s]) => ({ pack, shorts: s })).sort((a, b) => a.pack.localeCompare(b.pack, 'es', { numeric: true })));
+        if (!cancelled) setPacks([...m.values()].sort((a, b) => a.pack.localeCompare(b.pack, 'es', { numeric: true })));
       })
       .catch(() => !cancelled && setPacks([]));
     return () => {
@@ -75,6 +88,15 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
     setS({ ...shorts, priority });
   };
   const usable = (packs ?? []).filter((p) => p.shorts);
+  const offChapters = (p: string) => shorts.excludedChapters[p] ?? [];
+  const setOffChapters = (p: string, titles: string[]) => {
+    const excludedChapters = { ...shorts.excludedChapters };
+    if (titles.length) excludedChapters[p] = titles;
+    else delete excludedChapters[p];
+    setS({ ...shorts, excludedChapters });
+  };
+  const toggleChapter = (p: string, t: string) =>
+    setOffChapters(p, offChapters(p).includes(t) ? offChapters(p).filter((x) => x !== t) : [...offChapters(p), t]);
 
   return (
     <div className="home settings" hidden={!visible}>
@@ -111,10 +133,27 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
           </select>
         </div>
 
+        <div className="settings-row">
+          <label htmlFor="set-length">Duración de cada short</label>
+          <select
+            id="set-length"
+            className="sort-select"
+            value={shorts.length}
+            onChange={(e) => setS({ ...shorts, length: e.target.value as 'clips' | 'chapter' })}
+          >
+            <option value="clips">30–60 segundos</option>
+            <option value="chapter">Un capítulo entero</option>
+          </select>
+        </div>
+        <label className="settings-check">
+          <input type="checkbox" checked={shorts.skipIntro} onChange={(e) => setS({ ...shorts, skipIntro: e.target.checked })} />
+          Saltar la portada (título, índice y créditos al principio de cada vídeo)
+        </label>
+
         <h3>Packs en los shorts</h3>
         <p className="muted small">
           Elige qué packs guardados entran en los shorts y con qué prioridad: un pack con prioridad alta sale unas cuatro veces más que uno normal; uno
-          con prioridad baja, cuatro veces menos.
+          con prioridad baja, cuatro veces menos. En «Capítulos» eliges qué capítulos de cada pack salen.
         </p>
         {packs === null ? (
           <p className="muted">Cargando…</p>
@@ -131,12 +170,22 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
               </button>
             </div>
             <ul className="settings-packs">
-              {usable.map(({ pack }) => (
+              {usable.map(({ pack, chapters }) => (
                 <li key={pack} className={included(pack) ? '' : 'off'}>
                   <label className="settings-pack-name">
                     <input type="checkbox" checked={included(pack)} onChange={() => toggle(pack)} />
                     <span>{pack}</span>
                   </label>
+                  {chapters.length > 0 && (
+                    <button
+                      className="btn small-btn settings-ch-btn"
+                      aria-expanded={openPack === pack}
+                      disabled={!included(pack)}
+                      onClick={() => setOpenPack(openPack === pack ? null : pack)}
+                    >
+                      Capítulos {chapters.length - chapters.filter((t) => offChapters(pack).includes(t)).length}/{chapters.length}
+                    </button>
+                  )}
                   <div className="seg" role="group" aria-label={`Prioridad de ${pack}`}>
                     {PRIORITIES.map((pr) => (
                       <button
@@ -150,6 +199,26 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
                       </button>
                     ))}
                   </div>
+                  {openPack === pack && included(pack) && (
+                    <div className="settings-chapters">
+                      <div className="settings-quick">
+                        <button className="btn small-btn" onClick={() => setOffChapters(pack, [])}>
+                          Todos
+                        </button>
+                        <button className="btn small-btn" onClick={() => setOffChapters(pack, [...chapters])}>
+                          Ninguno
+                        </button>
+                      </div>
+                      {chapters.map((t, i) => (
+                        <label key={t} className="settings-check">
+                          <input type="checkbox" checked={!offChapters(pack).includes(t)} onChange={() => toggleChapter(pack, t)} />
+                          <span>
+                            {i + 1}. {t}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

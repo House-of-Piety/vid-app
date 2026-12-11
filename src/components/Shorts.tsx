@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { listImported, importedToMedia, isDocItem } from '../lib/importStore';
 import { baseOf, type MediaItem } from '../lib/media';
-import { parseVtt, cueText, vttToChapters, type Cue } from '../lib/chapters';
+import { parseVtt, cueText, vttToChapters, type Chapter, type Cue } from '../lib/chapters';
 import { parseQuiz } from '../lib/quiz/parse';
 import { loadProgress, recordAnswer } from '../lib/quiz/store';
 import type { Grade, ItemProgress, QuizItem } from '../lib/quiz/types';
@@ -28,17 +28,30 @@ interface Props {
 interface Source extends PackSource {
   media: MediaItem;
   cues: Cue[];
+  chapters: Chapter[];
 }
 
 type FeedCard = Card & { round: number; idx: number };
 
 const SEEN_KV = 'shortsSeen';
 
-/** One round with the Settings tab's choices: packs left out, priority per pack, round size, quiz frequency. */
+/**
+ * One round with the Settings tab's choices: packs and chapters left out, clip length (30–60 s or a whole chapter),
+ * title page skipped, priority per pack, round size, quiz frequency.
+ */
 function roundFrom(all: Source[], seen: Record<string, number>, prog: Map<string, ItemProgress>, round: number) {
   const st = loadShortsSettings();
   const out = new Set(st.excluded);
-  const srcs = all.filter((s) => !out.has(s.pack)).map((s) => ({ ...s, weight: PRIORITY_WEIGHT[st.priority[s.pack] ?? 'normal'] }));
+  const srcs = all
+    .filter((s) => !out.has(s.pack))
+    .map((s) => {
+      const noCh = new Set(st.excludedChapters[s.pack] ?? []);
+      const clips = makeClips(`${s.media.name}|${s.media.size}`, s.cues, s.chapters, {
+        wholeChapter: st.length === 'chapter',
+        skipIntro: st.skipIntro,
+      }).filter((c) => !noCh.has(c.chapterTitle));
+      return { ...s, clips, weight: PRIORITY_WEIGHT[st.priority[s.pack] ?? 'normal'] };
+    });
   return buildRound(srcs, seen, prog, round, { clips: st.clips, quizEvery: st.quizEvery });
 }
 
@@ -86,7 +99,6 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
       try {
         const cues = parseVtt(await (await m.getCaptionsVtt()).text()).map((c) => ({ ...c, text: cueText(c.text).replace(/\s+/g, ' ').trim() }));
         const chapters = m.getChaptersVtt ? vttToChapters(await (await m.getChaptersVtt()).text()) : [];
-        const mediaKey = `${m.name}|${m.size}`;
         let quizId: string | undefined;
         let items: QuizItem[] = [];
         if (m.getQuizJson) {
@@ -98,7 +110,7 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
           }
         }
         const pack = packOfFolder(m.folder);
-        out.push({ pack, time: times[pack] ?? 0, clips: makeClips(mediaKey, cues, chapters), quizId, items, media: m, cues });
+        out.push({ pack, time: times[pack] ?? 0, clips: [], quizId, items, media: m, cues, chapters });
       } catch {
         /* unreadable file: skip it */
       }
@@ -246,7 +258,9 @@ export function Shorts({ visible, onOpen, onHome }: Props) {
     if (!v || !clip || !card) return;
     const t = v.currentTime;
     setTime(t);
-    if (t - clip.start >= Math.min(8, (clip.end - clip.start) / 2)) markSeen(clip, card.round);
+    // a whole chapter counts as seen at half way; a short clip after 8 s
+    const len = clip.end - clip.start;
+    if (t - clip.start >= (len > 120 ? len / 2 : Math.min(8, len / 2))) markSeen(clip, card.round);
     if (t >= clip.end - 0.05) {
       v.pause();
       setEnded(true);

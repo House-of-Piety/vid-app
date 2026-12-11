@@ -26,15 +26,34 @@ export interface ClipOptions {
   max: number;
   /** A remainder shorter than this is joined to the clip before it. */
   minTail: number;
+  /** One clip per chapter instead of 30–60 s clips. */
+  wholeChapter: boolean;
+  /** Leave out the title page: the opening block of narration up to the first pause (if it ends within INTRO_MAX s). */
+  skipIntro: boolean;
 }
-const DEFAULTS: ClipOptions = { min: 30, max: 60, minTail: 15 };
+const DEFAULTS: ClipOptions = { min: 30, max: 60, minTail: 15, wholeChapter: false, skipIntro: false };
+/** The title page (title, course, list of sections, credits) is read without pauses; longer than this, it is content. */
+export const INTRO_MAX = 45;
+/** A gap between captions at least this long is a pause between paragraphs. */
+const PAUSE = 0.3;
+
+/** End of the title page: end of the first cue followed by a pause, if within INTRO_MAX s; else 0. */
+export function introEnd(cues: Cue[]): number {
+  const sorted = [...cues].filter((c) => c.end > c.start).sort((a, b) => a.start - b.start);
+  for (let i = 0; i < sorted.length - 1; i++) {
+    if (sorted[i].end > INTRO_MAX) return 0;
+    if (sorted[i + 1].start - sorted[i].end >= PAUSE) return sorted[i].end;
+  }
+  return 0;
+}
 
 const endsSentence = (text: string) => /[.!?…]["»”’)\]]*\s*$/.test(text.trim());
 
 /** Cut one media file into clips. `cues` are the captions; chapters may be empty (one chapter then). */
 export function makeClips(mediaKey: string, cues: Cue[], chapters: Chapter[], opts: Partial<ClipOptions> = {}): Clip[] {
   const o = { ...DEFAULTS, ...opts };
-  const sorted = [...cues].filter((c) => c.end > c.start).sort((a, b) => a.start - b.start);
+  const skip = o.skipIntro ? introEnd(cues) : 0;
+  const sorted = [...cues].filter((c) => c.end > c.start && c.start >= skip - 0.05).sort((a, b) => a.start - b.start);
   if (!sorted.length) return [];
   const chs = chapters.length ? [...chapters].sort((a, b) => a.start - b.start) : [{ start: 0, end: Infinity, title: '' }];
   const chapterAt = (t: number) => {
@@ -42,6 +61,21 @@ export function makeClips(mediaKey: string, cues: Cue[], chapters: Chapter[], op
     for (let k = 0; k < chs.length; k++) if (chs[k].start <= t + 0.05) i = k;
     return i;
   };
+  if (o.wholeChapter) {
+    const whole: Omit<Clip, 'key' | 'n' | 'of'>[] = [];
+    for (const c of sorted) {
+      const ch = chapterAt(c.start);
+      const last = whole[whole.length - 1];
+      if (last && last.chapter === ch) last.end = c.end;
+      else whole.push({ mediaKey, start: c.start, end: c.end, chapter: ch, chapterTitle: chs[ch].title });
+    }
+    // run to the chapter's end (pictures / music after the last line), when known
+    for (const w of whole) {
+      const e = chs[w.chapter].end;
+      if (Number.isFinite(e) && e > w.end) w.end = e;
+    }
+    return whole.map((c, i) => ({ ...c, key: `${mediaKey}|ch${c.chapter}`, n: i + 1, of: whole.length }));
+  }
   const out: Omit<Clip, 'key' | 'n' | 'of'>[] = [];
   let cur: { start: number; end: number; chapter: number; sentenceEnd: number | null } | null = null;
   const flush = () => {

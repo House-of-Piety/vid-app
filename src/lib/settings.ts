@@ -17,6 +17,12 @@ export interface ShortsSettings {
   clips: number;
   /** A quiz card after this many clips; 0 = no quiz cards. */
   quizEvery: number;
+  /** 'clips' = 30–60 s clips; 'chapter' = one whole chapter per short. */
+  length: 'clips' | 'chapter';
+  /** Leave out each video's title page (opening block up to the first pause). */
+  skipIntro: boolean;
+  /** Pack → chapter titles left out of Shorts. */
+  excludedChapters: Record<string, string[]>;
 }
 
 export interface QuizTiming {
@@ -29,7 +35,15 @@ export interface QuizTiming {
 const SHORTS_KEY = 'shortsSettings';
 const TIMING_KEY = 'quizTiming';
 
-export const SHORTS_DEFAULTS: ShortsSettings = { excluded: [], priority: {}, clips: 12, quizEvery: 4 };
+export const SHORTS_DEFAULTS: ShortsSettings = {
+  excluded: [],
+  priority: {},
+  clips: 12,
+  quizEvery: 4,
+  length: 'clips',
+  skipIntro: true,
+  excludedChapters: {},
+};
 /** Quiz files put the checkpoint 1 s after the sentence that names a point, while the explanation goes on: wait a bit by default. */
 export const TIMING_DEFAULTS: QuizTiming = { delay: 20, sentenceEnd: true };
 
