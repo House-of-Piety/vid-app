@@ -20,6 +20,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-11 — Shorts: tap / drag the progress bar to rewind or advance; −10 s / +10 s buttons.
 - 2026-12-11 — Shorts: the MP4's own subtitles are switched off; Ajustes «Dónde se ven los subtítulos» (debajo / sobre el vídeo / los dos / ninguno).
 - 2026-12-11 — Shorts: «Preguntas en cada repaso» (default 4) in Ajustes.
 - 2026-12-11 — «Varias correctas» questions (`multi`), Study «Tipos de pregunta» (which types, how many, mixed or by type in order; also in Ajustes); quizmake: Thorough ≈ 26 items per 5 min with select-all.
