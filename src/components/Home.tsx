@@ -3,6 +3,7 @@ import { FILE_ACCEPT, kindOf, baseOf, docsFrom, formatBytes, groupFiles, isPdfNa
 import { durationOf, fmtDuration, totalsLine, useDurations } from '../lib/durations';
 import { cleanStorage, storageReport, type StorageReport } from '../lib/storageReport';
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
+import { cancelJob, enqueueJob, jobOf, jobsBusy, useJobs } from '../lib/jobs';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
   deleteAllImported,
@@ -24,7 +25,7 @@ import { normalizeName } from '../lib/resume';
 import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
-import { OnlinePacks, matchesQuery } from './OnlinePacks';
+import { OnlinePacks, QueuedButton, matchesQuery } from './OnlinePacks';
 import { PackView, passesFilter, sidecarList, type FileType, type PackRow, type TypeFilter } from './PackView';
 import { loadPackTimes } from '../lib/packTime';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
@@ -145,7 +146,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const [pending, setPending] = useState<ResumeState | null>(null);
   const [quizzes, setQuizzes] = useState<CachedQuiz[]>([]);
   /** A pack being kept or zipped: its key, what, and progress 0–1. */
-  const [packBusy, setPackBusy] = useState<{ key: string; what: 'keep' | 'zip'; p: number } | null>(null);
+  const jobs = useJobs();
   const fileInput = useRef<HTMLInputElement>(null);
   const anyInput = useRef<HTMLInputElement>(null);
 
@@ -288,22 +289,21 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     return media.length + docs.length;
   }
 
-  async function keepLibraryPack(pack: Pack) {
-    setPackBusy({ key: pack.key, what: 'keep', p: 0 });
-    try {
-      for (const m of pack.media) {
-        // the quiz travels with the media; cache it so the Study list knows it
-        if (m.getQuizJson) await cacheQuiz(await (await m.getQuizJson()).text()).catch(() => undefined);
+  function keepLibraryPack(pack: Pack) {
+    enqueueJob(`keep:${pack.key}`, 'Guardando', async (progress) => {
+      try {
+        for (const m of pack.media) {
+          // the quiz travels with the media; cache it so the Study list knows it
+          if (m.getQuizJson) await cacheQuiz(await (await m.getQuizJson()).text()).catch(() => undefined);
+        }
+        await keepPack(pack.media, pack.docs, (p) => progress('Guardando', p));
+        setQuizzes(await listCachedQuizzes());
+        setMessage(`«${pack.title}» ya está guardado en la app (funciona sin conexión).`);
+      } catch (e) {
+        setMessage(`No se pudo guardar «${pack.title}»: ${e instanceof Error ? e.message : e}. Puede que no haya espacio suficiente.`);
+        await refresh();
       }
-      await keepPack(pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'keep', p }));
-      setQuizzes(await listCachedQuizzes());
-      setMessage(`«${pack.title}» ya está guardado en la app (funciona sin conexión).`);
-    } catch (e) {
-      setMessage(`No se pudo guardar «${pack.title}»: ${e instanceof Error ? e.message : e}. Puede que no haya espacio suficiente.`);
-      await refresh();
-    } finally {
-      setPackBusy(null);
-    }
+    });
   }
 
   /** A downloaded study zip → everything in it kept in app as one pack (already kept files skipped), quizzes cached. */
@@ -316,18 +316,17 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     return keepPack(items, docs, onProgress);
   }
 
-  async function savePackZip(pack: Pack) {
-    setPackBusy({ key: pack.key, what: 'zip', p: 0 });
-    try {
-      const file = await zipPack(pack.title, pack.folder, pack.media, pack.docs, (p) => setPackBusy({ key: pack.key, what: 'zip', p }));
-      const r = await saveFile(file);
-      if (r === 'downloaded') setMessage(`«${file.name}» descargado.`);
-      else if (r === 'saved') setMessage(`«${file.name}» guardado.`);
-    } catch (e) {
-      setMessage(`No se pudo crear el zip: ${e instanceof Error ? e.message : e}`);
-    } finally {
-      setPackBusy(null);
-    }
+  function savePackZip(pack: Pack) {
+    enqueueJob(`zip:${pack.key}`, 'Creando el zip', async (progress) => {
+      try {
+        const file = await zipPack(pack.title, pack.folder, pack.media, pack.docs, (p) => progress('Creando el zip', p));
+        const r = await saveFile(file);
+        if (r === 'downloaded') setMessage(`«${file.name}» descargado.`);
+        else if (r === 'saved') setMessage(`«${file.name}» guardado.`);
+      } catch (e) {
+        setMessage(`No se pudo crear el zip: ${e instanceof Error ? e.message : e}`);
+      }
+    });
   }
 
   async function cleanUp() {
@@ -517,23 +516,27 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   };
 
   const packSub = (n: number, size: number, extra = '') => `${n} archivo${n === 1 ? '' : 's'} · ${formatBytes(size)}${extra}`;
-  const zipBtn = (pack: Pack) => (
+  const zipBtn = (pack: Pack) => {
+    const job = jobOf(jobs, `zip:${pack.key}`);
+    if (job.queuedAt) return <QueuedButton n={job.queuedAt} onCancel={() => cancelJob(`zip:${pack.key}`)} />;
+    return (
     <button
       className="btn small-btn zip-btn"
       aria-label={`Guardar ${pack.title} como zip`}
       title="Guardar el pack entero como un zip en el dispositivo (Archivos, Descargas…)"
-      disabled={!!packBusy}
-      onClick={() => void savePackZip(pack)}
+      disabled={!!job.running}
+      onClick={() => savePackZip(pack)}
     >
-      {packBusy?.key === pack.key && packBusy.what === 'zip' ? (
-        `${Math.round(packBusy.p * 100)}%`
+      {job.running ? (
+        `${job.running.label} ${Math.round(job.running.p * 100)}%`
       ) : (
         <>
           <Icon name="download" size={16} /> Guardar como zip
         </>
       )}
     </button>
-  );
+    );
+  };
 
   return (
     <div className="home">
@@ -712,7 +715,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
             const keptAll =
               pack.media.every((it) => playabilityProblem(it.name) || imported.some((i) => !isDocItem(i) && sameFile(i, it))) &&
               pack.docs.every((d) => imported.some((i) => isDocItem(i) && sameFile(i, d)));
-            const busy = packBusy?.key === pack.key ? packBusy : null;
+            const keepJob = jobOf(jobs, `keep:${pack.key}`);
             const size = [...pack.media, ...pack.docs].reduce((s, f) => s + f.size, 0);
             const rows: PackRow[] = [
               ...pack.media.map(
@@ -739,19 +742,22 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                   [totalsLine(durations, pack.media), keptAll ? 'guardado en la app' : 'sin guardar: la próxima vez vuelve a abrirlo desde el archivo'].filter(Boolean).map((x) => ` · ${x}`).join(''),
                 )}
                 rows={rows}
-                progress={busy?.what === 'keep' ? busy.p : null}
+                progress={keepJob.running ? keepJob.running.p : null}
                 actions={
                   <>
-                    {!keptAll && (
-                      <button
-                        className="btn small-btn"
-                        disabled={!!packBusy}
-                        onClick={() => void keepLibraryPack(pack)}
-                        title="Copia todo el pack al almacenamiento de la app, para abrirlo a un toque, también sin conexión"
-                      >
-                        {busy?.what === 'keep' ? `${Math.round(busy.p * 100)}%` : 'Guardar en la app'}
-                      </button>
-                    )}
+                    {!keptAll &&
+                      (keepJob.queuedAt ? (
+                        <QueuedButton n={keepJob.queuedAt} onCancel={() => cancelJob(`keep:${pack.key}`)} />
+                      ) : (
+                        <button
+                          className="btn small-btn"
+                          disabled={!!keepJob.running}
+                          onClick={() => keepLibraryPack(pack)}
+                          title="Copia todo el pack al almacenamiento de la app, para abrirlo a un toque, también sin conexión"
+                        >
+                          {keepJob.running ? `Guardando ${Math.round(keepJob.running.p * 100)}%` : 'Guardar en la app'}
+                        </button>
+                      ))}
                     {pack.media.length > 0 && zipBtn(pack)}
                   </>
                 }
@@ -912,7 +918,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
           {estimate && estimate.leftovers + estimate.remoteCache > 1e6 && (
             <>
               · {formatBytes(estimate.leftovers + estimate.remoteCache)} sobrantes de descargas sin terminar o de archivos abiertos en línea{' '}
-              <button className="linkish small" disabled={cleaning || packBusy !== null} onClick={() => void cleanUp()}>
+              <button className="linkish small" disabled={cleaning || jobsBusy()} onClick={() => void cleanUp()}>
                 {cleaning ? 'Limpiando…' : 'Limpiar'}
               </button>{' '}
             </>

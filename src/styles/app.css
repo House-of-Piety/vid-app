@@ -2280,3 +2280,7 @@ details.pack > summary {
     justify-content: flex-end;
   }
 }
+.queued-btn {
+  color: var(--muted, #aaa);
+  border-style: dashed;
+}
