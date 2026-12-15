@@ -32,7 +32,7 @@ import {
 } from '../lib/remote';
 import { cacheQuiz } from '../lib/quiz/store';
 import { saveFile } from '../lib/zipMedia';
-import { cancelJob, enqueueJob, jobOf, jobsBusy, useJobs, type JobsState } from '../lib/jobs';
+import { cancelJob, enqueueJob, isCancelled, jobOf, jobsBusy, useJobs, type JobsState } from '../lib/jobs';
 import type { Quiz } from '../lib/quiz/types';
 import { Icon } from './Icons';
 import { PackView, sidecarList, type PackRow, type TypeFilter } from './PackView';
@@ -147,16 +147,18 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
   /** Old-style zip pack: download the whole zip into Kept in app. */
   function getZip(pack: RemotePack) {
     if (!cfg) return;
-    enqueueJob(pack.path, 'Descargando', async (progress) => {
+    enqueueJob(pack.path, 'Descargando', async (progress, signal) => {
       try {
-        const zip = await downloadPack(cfg, pack, (p) => progress('Descargando', p));
+        const zip = await downloadPack(cfg, pack, (p) => progress('Descargando', p), signal);
+        signal.throwIfAborted();
         progress('Guardando', 0);
         const n = await keepZip(zip, (p) => progress('Guardando', p));
         await markDownloaded(pack);
         setDone(await loadDownloaded());
         onMessage(`«${pack.name}» descargado: ${n === 1 ? '1 archivo' : `${n} archivos`} ya en Guardado en la app (funciona sin conexión).`);
       } catch (e) {
-        onMessage(`No se pudo descargar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
+        if (isCancelled(e, signal)) onMessage(`Descarga de «${pack.name}» cancelada.`);
+        else onMessage(`No se pudo descargar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
       } finally {
         await clearRemoteTemp();
       }
@@ -309,6 +311,7 @@ function ZipPack({ pack, got, jobs, onGet }: { pack: RemotePack; got?: string; j
             {b ? `${b.label} ${Math.round(b.p * 100)}%` : got === pack.version ? 'Descargar de nuevo' : 'Descargar'}
           </button>
         )}
+        {b && <CancelButton cancelling={b.cancelling} onCancel={() => cancelJob(pack.path)} />}
       </li>
     </ul>
   );
@@ -411,10 +414,11 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
   }
 
   /** Download the given files (progress by bytes) so the copies below read them from the session cache. */
-  async function prefetch(files: NamedFile[], label: string, progress: (label: string, p: number) => void) {
+  async function prefetch(files: NamedFile[], label: string, progress: (label: string, p: number) => void, signal: AbortSignal) {
     const total = files.reduce((s, f) => s + f.size, 0) || 1;
     let doneBytes = 0;
     for (const n of files) {
+      signal.throwIfAborted();
       const f = fileOf.get(n)!;
       await fetchRemoteFile(cfg, f, (p) => progress(label, (doneBytes + p * f.size) / total));
       doneBytes += f.size;
@@ -425,16 +429,21 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
   function saveZip() {
     const zip = pack.zip;
     if (!zip) return;
-    enqueueJob(pack.path, 'Descargando el zip', async (progress) => {
+    enqueueJob(pack.path, 'Descargando el zip', async (progress, signal) => {
       try {
-        const file = await downloadPack(cfg, { ...pack, kind: 'zip', name: zip.name, size: zip.size, parts: zip.parts }, (p) =>
-          progress('Descargando el zip', p),
+        const file = await downloadPack(
+          cfg,
+          { ...pack, kind: 'zip', name: zip.name, size: zip.size, parts: zip.parts },
+          (p) => progress('Descargando el zip', p),
+          signal,
         );
+        signal.throwIfAborted();
         const r = await saveFile(file);
         if (r === 'downloaded') onMessage(`«${file.name}» descargado.`);
         else if (r === 'saved') onMessage(`«${file.name}» guardado.`);
       } catch (e) {
-        onMessage(`No se pudo descargar el zip: ${e instanceof Error ? e.message : e}`);
+        if (isCancelled(e, signal)) onMessage(`Descarga del zip cancelada.`);
+        else onMessage(`No se pudo descargar el zip: ${e instanceof Error ? e.message : e}`);
       } finally {
         await clearRemoteTemp();
       }
@@ -442,9 +451,10 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
   }
 
   function keepAll() {
-    enqueueJob(pack.path, 'Descargando', async (progress) => {
+    enqueueJob(pack.path, 'Descargando', async (progress, signal) => {
       try {
-        await prefetch(named, 'Descargando', progress);
+        await prefetch(named, 'Descargando', progress, signal);
+        signal.throwIfAborted();
         for (const q of quizFiles) await cacheQuiz(await (await q.get()).text()).catch(() => undefined);
         progress('Guardando', 0);
         await keepPack(media, docs, (p) => progress('Guardando', p));
@@ -452,7 +462,8 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
         await onQuizzesChanged();
         onMessage(`«${pack.name}» guardado en la app (funciona sin conexión).`);
       } catch (e) {
-        onMessage(`No se pudo guardar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
+        if (isCancelled(e, signal)) onMessage(`Guardado de «${pack.name}» cancelado.`);
+        else onMessage(`No se pudo guardar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
       }
     });
   }
@@ -460,9 +471,10 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
   /** Only the new / changed files: media and documents replaced, sidecars swapped inside the kept media. */
   function update() {
     const files = named.filter((n) => changed.includes(fileOf.get(n)!));
-    enqueueJob(pack.path, 'Descargando', async (progress) => {
+    enqueueJob(pack.path, 'Descargando', async (progress, signal) => {
       try {
-        await prefetch(files, 'Descargando', progress);
+        await prefetch(files, 'Descargando', progress, signal);
+        signal.throwIfAborted();
         progress('Actualizando', 0.5);
         const pdfOf = matchPdfs(named);
         const newMedia: MediaItem[] = [];
@@ -503,7 +515,8 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
         await onQuizzesChanged();
         onMessage(`«${pack.name}» actualizado: ${files.map((f) => f.name).join(', ')}.`);
       } catch (e) {
-        onMessage(`No se pudo actualizar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
+        if (isCancelled(e, signal)) onMessage(`Actualización de «${pack.name}» cancelada.`);
+        else onMessage(`No se pudo actualizar «${pack.name}»: ${e instanceof Error ? e.message : e}`);
       }
     });
   }
@@ -577,6 +590,8 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
       actions={
         job.queuedAt > 0 ? (
           <QueuedButton n={job.queuedAt} onCancel={() => cancelJob(pack.path)} />
+        ) : job.running ? (
+          <CancelButton cancelling={job.running.cancelling} onCancel={() => cancelJob(pack.path)} />
         ) : (
         <>
           {changed.length > 0 && (
@@ -608,6 +623,15 @@ function FolderPack({ cfg, pack, kept, versions, jobs, keepPack, onKeptVersions,
 }
 
 const QUEUED_LABEL = 'en cola: empieza cuando acabe lo anterior';
+
+/** The pack's running job (download, save, update): tap to stop it. */
+export function CancelButton({ cancelling, onCancel }: { cancelling: boolean; onCancel: () => void }) {
+  return (
+    <button className="btn small-btn queued-btn" onClick={onCancel} disabled={cancelling} title="Detener la descarga" aria-label={cancelling ? 'Cancelando' : 'Cancelar la descarga'}>
+      {cancelling ? 'Cancelando…' : 'Cancelar'} {!cancelling && <span aria-hidden="true">✕</span>}
+    </button>
+  );
+}
 
 /** A pack waiting in the save queue: its place, tap to take it out. */
 export function QueuedButton({ n, onCancel }: { n: number; onCancel: () => void }) {

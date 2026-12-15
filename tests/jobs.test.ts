@@ -71,4 +71,29 @@ describe('job queue', () => {
     expect(jobOf(jobsState(), 'b').running?.label).toBe('Guardando');
     finish();
   });
+
+  it('stops the running job through its signal, then runs the next one', async () => {
+    let aborted = false;
+    enqueueJob('a', 'A', (_progress, signal) =>
+      new Promise<void>((_res, rej) =>
+        signal.addEventListener('abort', () => {
+          aborted = true;
+          rej(new DOMException('stopped', 'AbortError'));
+        }),
+      ),
+    );
+    let ranB = false;
+    enqueueJob('b', 'B', async () => {
+      ranB = true;
+    });
+    await tick();
+    expect(jobOf(jobsState(), 'a').running?.cancelling).toBe(false);
+    cancelJob('a');
+    expect(aborted).toBe(true);
+    expect(jobOf(jobsState(), 'a').running?.cancelling).toBe(true);
+    await tick();
+    await tick();
+    expect(ranB).toBe(true);
+    expect(jobsBusy()).toBe(false);
+  });
 });
