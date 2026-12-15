@@ -40,7 +40,7 @@ import { PackView, sidecarList, type PackRow, type TypeFilter } from './PackView
 interface Props {
   visible: boolean;
   /** Unpack a downloaded zip into "Kept in app". `onProgress` gets 0–1. Returns how many files were kept. */
-  keepZip: (zip: File, onProgress: (p: number) => void) => Promise<number>;
+  keepZip: (zip: File, onProgress: (p: number) => void, signal?: AbortSignal) => Promise<number>;
   /** Keep media + documents (already kept ones skipped). */
   keepPack: (media: MediaItem[], docs: NamedFile[], onProgress: (p: number) => void) => Promise<number>;
   kept: ImportedItem[];
@@ -152,7 +152,7 @@ export function OnlinePacks({ visible, keepZip, keepPack, kept, onOpen, onOpenDo
         const zip = await downloadPack(cfg, pack, (p) => progress('Descargando', p), signal);
         signal.throwIfAborted();
         progress('Guardando', 0);
-        const n = await keepZip(zip, (p) => progress('Guardando', p));
+        const n = await keepZip(zip, (p) => progress('Guardando', p), signal);
         await markDownloaded(pack);
         setDone(await loadDownloaded());
         onMessage(`«${pack.name}» descargado: ${n === 1 ? '1 archivo' : `${n} archivos`} ya en Guardado en la app (funciona sin conexión).`);

@@ -3,7 +3,7 @@ import { FILE_ACCEPT, kindOf, baseOf, docsFrom, formatBytes, groupFiles, isPdfNa
 import { durationOf, fmtDuration, totalsLine, useDurations } from '../lib/durations';
 import { cleanStorage, storageReport, type StorageReport } from '../lib/storageReport';
 import { isZipName, namedFromZip, saveFile, zipPack } from '../lib/zipMedia';
-import { cancelJob, enqueueJob, jobOf, jobsBusy, useJobs } from '../lib/jobs';
+import { cancelJob, enqueueJob, isCancelled, jobOf, jobsBusy, useJobs } from '../lib/jobs';
 import { canPickFolder, folderPermission, forgetFolder, pickFolder, savedFolder, scanFolder } from '../lib/library';
 import {
   deleteAllImported,
@@ -25,7 +25,7 @@ import { normalizeName } from '../lib/resume';
 import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
-import { OnlinePacks, QueuedButton, matchesQuery } from './OnlinePacks';
+import { CancelButton, OnlinePacks, QueuedButton, matchesQuery } from './OnlinePacks';
 import { PackView, passesFilter, sidecarList, type FileType, type PackRow, type TypeFilter } from './PackView';
 import { loadPackTimes } from '../lib/packTime';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
@@ -149,6 +149,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   const jobs = useJobs();
   const fileInput = useRef<HTMLInputElement>(null);
   const anyInput = useRef<HTMLInputElement>(null);
+  const zipInput = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
     setResumes(await listResume());
@@ -270,17 +271,19 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   }
 
   /** Every media file and document of a pack into app storage (ones already kept are skipped). */
-  async function keepPack(media: MediaItem[], docs: NamedFile[], onProgress: (p: number) => void): Promise<number> {
+  async function keepPack(media: MediaItem[], docs: NamedFile[], onProgress: (p: number) => void, signal?: AbortSignal): Promise<number> {
     const kept = await listImported();
     const todoMedia = media.filter((it) => !playabilityProblem(it.name) && !kept.some((k) => !isDocItem(k) && sameFile(k, it)));
     const todoDocs = docs.filter((d) => !kept.some((k) => isDocItem(k) && sameFile(k, d) && k.folder === d.folder));
     const total = [...todoMedia, ...todoDocs].reduce((s, i) => s + i.size, 0) || 1;
     let done = 0;
     for (const it of todoMedia) {
+      signal?.throwIfAborted();
       await importItem(it, (p) => onProgress((done + p * it.size) / total));
       done += it.size;
     }
     for (const d of todoDocs) {
+      signal?.throwIfAborted();
       await importDoc(d, (p) => onProgress((done + p * d.size) / total));
       done += d.size;
     }
@@ -307,13 +310,33 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
   }
 
   /** A downloaded study zip → everything in it kept in app as one pack (already kept files skipped), quizzes cached. */
-  async function keepZip(zip: File, onProgress: (p: number) => void): Promise<number> {
+  async function keepZip(zip: File, onProgress: (p: number) => void, signal?: AbortSignal): Promise<number> {
     const files = await namedFromZip(zip);
+    signal?.throwIfAborted();
     await cacheQuizzes(files);
     const items = groupFiles(files);
     const docs = docsFrom(files);
     if (!items.length && !docs.length && !files.some((f) => isQuizName(f.name))) throw new Error('nothing to open inside the zip');
-    return keepPack(items, docs, onProgress);
+    return keepPack(items, docs, onProgress, signal);
+  }
+
+  /** «Añadir zip»: study zips from this device straight into Kept in app, one queued job per zip. */
+  function addZips(list: FileList) {
+    const zips = [...list].filter((f) => isZipName(f.name));
+    if (!zips.length) return setMessage('Elige un archivo .zip.');
+    for (const z of zips) {
+      enqueueJob(`addzip:${z.name}:${z.size}`, `Guardando «${z.name}»`, async (progress, signal) => {
+        try {
+          const n = await keepZip(z, (p) => progress(`Guardando «${z.name}»`, p), signal);
+          setQuizzes(await listCachedQuizzes());
+          setMessage(`«${z.name}» guardado en la app: ${n === 1 ? '1 archivo' : `${n} archivos`} (funciona sin conexión).`);
+        } catch (e) {
+          await refresh();
+          if (isCancelled(e, signal)) setMessage(`Guardado de «${z.name}» cancelado.`);
+          else setMessage(`No se pudo guardar «${z.name}»: ${e instanceof Error ? e.message : e}`);
+        }
+      });
+    }
   }
 
   function savePackZip(pack: Pack) {
@@ -785,6 +808,22 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
               ))}
             </div>
             {sub === 'kept' && (
+              <button className="btn small-btn zip-btn" onClick={() => zipInput.current?.click()} title="Guardar en la app un .zip de estudio de este dispositivo">
+                <Icon name="file" size={16} /> Añadir zip
+              </button>
+            )}
+            <input
+              ref={zipInput}
+              type="file"
+              multiple
+              accept=".zip,application/zip,application/x-zip-compressed"
+              hidden
+              onChange={(e) => {
+                if (e.target.files) addZips(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            {sub === 'kept' && (
               <select className="sort-select" aria-label="Ordenar packs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                 {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
                   <option key={k} value={k}>
@@ -794,6 +833,28 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
               </select>
             )}
           </div>
+          {sub === 'kept' &&
+            [...(jobs.running?.key.startsWith('addzip:') ? [jobs.running.key] : []), ...jobs.queued.filter((q) => q.key.startsWith('addzip:')).map((q) => q.key)].map((key) => {
+              const j = jobOf(jobs, key);
+              const name = key.split(':')[1];
+              return (
+                <div key={key} className="notice" role="status">
+                  <span>
+                    {j.running ? `${j.running.label} ${Math.round(j.running.p * 100)}%` : `«${name}» en cola`}
+                    {j.running && (
+                      <span className="progress">
+                        <span style={{ width: `${j.running.p * 100}%` }} />
+                      </span>
+                    )}
+                  </span>
+                  {j.running ? (
+                    <CancelButton cancelling={j.running.cancelling} onCancel={() => cancelJob(key)} />
+                  ) : (
+                    <QueuedButton n={j.queuedAt} onCancel={() => cancelJob(key)} />
+                  )}
+                </div>
+              );
+            })}
         </>
       )}
       {tab === 'search' && (

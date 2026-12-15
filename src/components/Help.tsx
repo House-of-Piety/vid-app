@@ -129,7 +129,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>
             Un <b>.zip de estudio</b> (con el archivo, los .vtt y el .quiz.json dentro) se puede elegir solo: la app lo lee tal cual, sin
             descomprimir. El botón ⤓ de un pack lo guarda con sus .vtt y tests como un .zip (PC: diálogo de guardar; móvil: menú
-            compartir → Guardar en Archivos). Los zips se guardan sin compresión para que los vídeos grandes se abran al instante.
+            compartir → Guardar en Archivos). Los zips se guardan sin compresión para que los vídeos grandes se abran al instante. Para guardarlo directamente en la app, usa <b>Añadir zip</b> en «Guardado en la app». Una descarga o un guardado en curso se puede parar con <b>Cancelar</b>.
           </li>
           <li>
             <b>Packs en línea:</b> los packs de estudio también pueden estar en un repo privado de GitHub. Toca «Conectar un repo»,
