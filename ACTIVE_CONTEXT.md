@@ -75,6 +75,8 @@
 
 0. User: reload the app on the iPhone (update banner → «Recargar»), try Shorts, the new Home (sub-tabs, filters, sort) and the PDF tools, and report what feels wrong.
 0. User will ask about an **exam simulator** next (mentioned 2026-12-11; nothing designed yet). Write it in Castellano from the start.
+0. **Exam archive** (new system, User 2026-12-15): an archive of HTML exam pages that User will keep adding for future exams. Each exam is its own HTML file; the app lists them in one place to open and practise. Nothing designed yet; Castellano from the start.
+   - **First on the list: a materials exam.** Lists of photos of products, and for each one User has to describe it (material, etc.). Format and checking still to be defined with User.
 
 1. User makes a fine-grained token (House-of-Piety/Remote, Contents: Read-only; steps in the Remote README) and connects it in the app on PC and iPhone.
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
@@ -86,6 +88,7 @@
 ## Open questions for User
 
 - Exam simulator: what it should do (waiting for User's description).
+- Exam archive: where the HTML exams live (pack folder in Remote, a tab in the app?), and for the materials exam: what to describe per photo and whether answers are self-checked or compared to a model answer.
 - Shorts phase B (not started): a `shorts.json` per pack made on the PC by Kokoromake (curated cut points, a title per short, the original images, timeline facts) for better clips and image / timeline cards. User chose "A first".
 
 - Tema 2 narration corrects two facts in the professor's text (Second Amendment, not "5ª Enmienda"; Bell was Scottish-born, not English). Keep the corrections or match the text?
