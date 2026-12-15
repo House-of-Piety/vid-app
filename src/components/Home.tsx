@@ -404,7 +404,9 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
     if (!q.mediaName) return undefined;
     const base = baseOf(q.mediaName).toLowerCase();
     const same = (name: string) => baseOf(name).toLowerCase() === base;
-    const imp = imported.find((i) => same(i.name));
+    // only media: a pack's read-along <name>.pdf (or practice page) has the same base name as its video
+    const keptMedia = imported.filter((i) => !isDocItem(i) && same(i.name));
+    const imp = keptMedia.find((i) => kindOf(i.name) === 'video') ?? keptMedia[0];
     return allMedia.find((m) => same(m.name) && m.kind === 'video') ?? allMedia.find((m) => same(m.name)) ?? (imp && importedToMedia(imp));
   }
 
