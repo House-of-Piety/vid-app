@@ -135,9 +135,11 @@ export function Help({ onClose }: { onClose: () => void }) {
             <b>Packs en línea:</b> los packs de estudio también pueden estar en un repo privado de GitHub. Toca «Conectar un repo»,
             escríbelo como propietario/nombre y pega un token fine-grained que solo pueda leer ese repo (Contents: Read-only). El token se
             queda en este dispositivo. Cada pack muestra sus archivos sin descargar nada: toca uno para abrirlo en línea (solo se descarga
-            ese archivo, hasta que cierres la app) o «Guardar en la app» para descargar el pack entero y usarlo sin conexión. El botón de
-            descarga junto a un pack lo guarda como un zip en tu dispositivo. Cuando un archivo de un pack guardado cambia en GitHub (por
-            ejemplo, un PDF corregido), el pack muestra «Actualizar», que descarga solo lo que ha cambiado. Los archivos grandes guardados
+            ese archivo, hasta que cierres la app) o «Guardar en la app» para descargar el pack entero y usarlo sin conexión. Para guardar
+            solo un archivo, toca «Guardar» en su fila: un vídeo se guarda con sus capítulos, subtítulos, test y PDF. El botón de
+            descarga junto a un pack lo guarda como un zip en tu dispositivo. Cuando un archivo que guardaste (o un test que abriste) cambia
+            en GitHub (por ejemplo, un PDF corregido o un test con imágenes nuevas), el pack muestra «Actualizar», que descarga solo lo que
+            ha cambiado; tu progreso en los tests se mantiene. Toca «Actualizar» arriba para que la app vea los cambios. Los archivos grandes guardados
             en partes .001/.002 se unen solos. La app solo descarga; nunca sube nada.
           </li>
           <li>Con archivos de OneDrive, asegúrate de que estén descargados («Mantener sin conexión») o el selector tendrá que bajarlos antes.</li>
