@@ -9,6 +9,7 @@ Current state and next steps: [ACTIVE_CONTEXT.md](ACTIVE_CONTEXT.md). Handover: 
 - `origin` = `House-of-Piety/Video-control` (private): development and handover docs. The deploy workflow is skipped in this repo (`if: github.repository == 'House-of-Piety/vid-app'`).
 - `pages` = `House-of-Piety/vid-app` (public): the live site; a push to its `main` deploys.
 - **Auto-deploy (User's instruction, 2026-12-03):** "whenever a change is made and pushed to video-control, push to vid-app as well". On User's PC `origin` has two push URLs (Video-control and vid-app), so a plain `git push` updates both and deploys. Set up in a new clone with `git remote set-url --add --push origin <Video-control URL>` then the same with the vid-app URL. Only `main` should go there: push other branches with `git push <Video-control URL> <branch>`.
+- **Worktree `~/repos/vc-cancel` (2026-12-15/16):** its `origin` has only the Video-control push URL, so `git push origin HEAD:main` does not deploy; deploy with `git push pages HEAD:main` **only after asking User** (it publishes publicly). User approved the pushes of 2026-12-15 and 2026-12-16 (live `3c27439`).
 - Because every push now publishes, keep personal info out of each commit. A local `.git/hooks/pre-push` (not in the repo) refuses commits whose author/committer e-mail isn't GitHub no-reply and added lines containing local user paths. Never force-push `main` (it would rewrite the public repo too).
 - Pages is configured (source: GitHub Actions; the org's "allow Pages creation" setting is on).
 

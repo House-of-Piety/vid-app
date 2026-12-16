@@ -2,6 +2,10 @@
 
 ## Last session
 
+2026-12-15 / 12-16 — Study packs on the ProDesk: «Cultura y Práctica del Proyecto - Lecturas S1-S5» (46:11, 17 chapters, 87 items) and three movement packs «Historia del Diseño - Movimientos - Temas 0-7 / 0-3 / 4-7» (all movements, authors and objects of temas 0–7, built from a data model in `~/tts-studio/jobs/mov/`), each with an HTML and a PDF guide. App: cancel a pack download, «Añadir zip», fix «Ver esta parte» opening the PDF, then (12-16) **picture questions in quizzes**, chapter title hidden when it gives the answer away, **«Guardar» per file** of an online pack and updates limited to kept files. The movement packs got 210 / 111 / 99 picture questions (slide photos with every word painted out) and their PDFs were remade in the style of User's three example PDFs (catalogue + script with photos). Live at `3c27439` (User approved the vid-app push). Materials exam clarified: practise describing the physics of a part, answers saved; nothing built. Checked in desktop Chrome only.
+
+Earlier:
+
 2026-12-10 / 12-11 (continued) — User's iPhone showed far more storage used than kept (25 GB, then 69 GB, vs ~1.4 GB kept): added a storage check and a **Limpiar** button (`lib/storageReport.ts`) that removed ~60 GB of leftovers from interrupted Keeps and downloads; ~4.6 GB the page can't see remains. Added durations to media rows and Video / Audio totals per pack (`lib/durations.ts`). Renamed the Tema 5 pack on Remote to "Historia del Diseño - Tema 5 - Bauhaus". Built, on a `shorts` branch then merged and deployed: a bottom tab bar (Inicio · Shorts · Buscar · En este dispositivo), Home sub-tabs Guardado en la app / En línea, filters Todo · Vídeos · Audio · Documentos, sort by name / recently added / time spent (new per-pack time counter), and **Shorts**: 30–60 s clips cut from the captions of kept packs, mixed across temas, a quiz card every 4 clips, an end card per round. Then translated the whole app into Castellano, now the rule for all future work (CLAUDE.md). Live at `a62c0c4`. All checked in desktop Chrome at phone size; nothing of this on the iPhone yet. User will ask about an exam simulator next.
 
 Earlier:
@@ -20,6 +24,11 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-16 — Movement packs: guide PDF = catalogue (cover, index, movement header + «Rasgos que lo definen», author, object with photo / ÉPOCA / SE IDENTIFICA POR); read-along PDF = script with photos (minute per paragraph, photos beside object paragraphs, «Recuerda» boxes). HTML printed by Chrome headless (`editorial.py`, `catalog.py`, `guion.py` in `~/tts-studio/jobs/mov/`). PDFs went from ~50 MB to 2–7 MB. Remote `f4a1822`, `fc2bcb9`, `be61d0f`.
+- 2026-12-16 — Picture quiz items in the movement packs (`gen_quiz.py` `image_items`, `qimg.py`, `build_quiz.py` embeds an `images` table; practice page shows them). Remote `fccc53d`, `6fa515f`, `f413d59`.
+- 2026-12-16 — App: chapter title hidden when it names the answer (`3c27439`); «Guardar» per file, updates only for kept files (`c7ae004`); quiz pictures (`eb80912`). Deployed to vid-app.
+- 2026-12-15 — App: cancel a running download (`f85594f`), «Añadir zip» (`c9cf80c`), «Ver esta parte» fix (`3660aa6`); exam archive noted (`4ebbb34`).
+- 2026-12-15 — Remote: Cultura y Práctica del Proyecto pack; three Historia movement packs (`63edc9e`, `9db2339`, `7bf8f34`).
 - 2026-12-11 — PDF on its own: toolbar no longer hidden under the iPhone status bar (two rows on phones); **Aa** text mode with A− / A+ text size.
 - 2026-12-11 — Shorts: tap / drag the progress bar to rewind or advance; −10 s / +10 s buttons.
 - 2026-12-11 — Shorts: the MP4's own subtitles are switched off; Ajustes «Dónde se ven los subtítulos» (debajo / sobre el vídeo / los dos / ninguno).
@@ -56,6 +65,12 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
+- [ ] iPhone: reopen the app, update the kept movement packs («Actualizar (n)»), try picture questions, per-file «Guardar» and the new PDFs (User).
+- [ ] Materials exam / exam archive: decide whether to build the photo practice now (with Historia photos) or wait for the exam photos (User); design in ACTIVE_CONTEXT.
+- [ ] Optional: install Ollama + a small Qwen vision model on the ProDesk (needs User's OK; CPU-only, ~1–2 min per photo) — only if User wants automatic feedback later.
+- [x] Picture questions, per-file «Guardar», kept-only updates; deployed (2026-12-16).
+- [x] Movement packs with HTML/PDF guides, picture tests, editorial PDFs (2026-12-15/16).
+- [x] Cancel download, «Añadir zip», «Ver esta parte» fix (2026-12-15).
 - [ ] Try Ajustes on the iPhone: leave packs out of Shorts, priorities, and whether checkpoint questions now come after the explanation (default 20 s + end of sentence); adjust the delay if not (User).
 - [ ] Update User's installed quizmake skill from `skills/quizmake/` (checkpoints after the explanation).
 - [x] Settings tab: Shorts packs / priority / round size / quiz frequency, checkpoint delay (2026-12-11).
@@ -97,6 +112,9 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Needs testing
 
+- [ ] iPhone: picture questions (size, tap to enlarge and close, in landscape playback overlay); a 7 MB quiz file caching and opening quickly.
+- [ ] iPhone: «Guardar» on one file, then «Actualizar (n)» after a change; «Cancelar» during a download; «Añadir zip».
+- [ ] Remote: the new catalogue / script PDFs open in the app's PDF viewer (text mode too).
 - [ ] iPhone: Shorts — first clip ("Toca para reproducir" or plays), next clips start by themselves, swipe snapping, quiz card, "Ver desde aquí" and back, end card.
 - [ ] iPhone: tab bar above the home indicator; Home sub-tabs, filters, sort; Search.
 - [ ] iPhone: pinch zoom in a PDF (no page zoom), one-finger highlight with a tool on, two-finger scroll while a tool is on, note editor with the keyboard, marks still there after reopening the PDF (on its own and from the player).
@@ -136,6 +154,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Where everything lives
 
+- Movement packs data and generators (ProDesk, not in a git repo; `~/tts-studio/jobs/` is gitignored): `~/tts-studio/jobs/mov/` — `data_a/b/c.py` (movements → authors → objects), `build.py` (script + config), `gen_quiz.py`, `qimg.py` (slide photos with words painted out → `qimg/`), `catalog.py` / `guion.py` / `editorial.py` (editorial PDFs), `make_html.py` (HTML guide). Jobs `mov_all`, `mov_03`, `mov_47`; finish with `pack.py` in each job (zips + pushes to Remote).
 - Live site: https://house-of-piety.github.io/vid-app/
 - Deploy repo (public): https://github.com/House-of-Piety/vid-app — remote `pages`.
 - Dev + docs repo (private): https://github.com/House-of-Piety/Video-control — remote `origin`.
