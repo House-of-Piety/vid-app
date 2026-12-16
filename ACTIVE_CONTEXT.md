@@ -77,6 +77,7 @@
 0. User will ask about an **exam simulator** next (mentioned 2026-12-11; nothing designed yet). Write it in Castellano from the start.
 0. **Exam archive** (new system, User 2026-12-15): an archive of HTML exam pages that User will keep adding for future exams. Each exam is its own HTML file; the app lists them in one place to open and practise. Nothing designed yet; Castellano from the start.
    - **First on the list: a materials exam.** Lists of photos of products, and for each one User has to describe it (material, etc.). Format and checking still to be defined with User.
+   - Clarified 2026-12-16: the point is **practising describing a product well**, mainly the **physics of the part** (how it works, carries loads, why its shape); the material User looks up. User writes a free-text answer per photo and **the answers must be saved** (on the device, several attempts per photo, exportable). No AI answers needed to start; a local Qwen model was discussed only as an optional helper (this PC: i5-8500, 15 GB RAM, Quadro P620 2 GB, so CPU-only, slow; nothing installed).
 
 1. User makes a fine-grained token (House-of-Piety/Remote, Contents: Read-only; steps in the Remote README) and connects it in the app on PC and iPhone.
 1. User runs [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone and reports what fails.
