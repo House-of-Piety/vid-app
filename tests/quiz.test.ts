@@ -56,6 +56,19 @@ describe('quiz parser', () => {
     expect(() => parseQuiz(JSON.stringify({ ...sample, version: 2 }))).toThrow(/versión 2/);
     expect(() => parseQuiz(JSON.stringify({ ...sample, items: [] }))).toThrow(QuizError);
   });
+  it('resolves item pictures from the images table or an inline data URI, never from a web address', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const items = [
+      { id: 'i1', type: 'choice', chapter: 1, source: { start: 1, end: 2 }, prompt: '¿Qué es?', choices: ['a', 'b'], answer: 0, image: 'p1', imageAlt: 'Una silla' },
+      { id: 'i2', type: 'flashcard', chapter: 1, source: { start: 1, end: 2 }, front: 'F', back: 'B', image: png },
+      { id: 'i3', type: 'flashcard', chapter: 1, source: { start: 1, end: 2 }, front: 'F', back: 'B', image: 'https://example.com/x.png' },
+      { id: 'i4', type: 'flashcard', chapter: 1, source: { start: 1, end: 2 }, front: 'F', back: 'B', image: 'missing' },
+    ];
+    const { quiz, warnings } = parseQuiz(JSON.stringify({ ...sample, images: { p1: png, bad: 'https://example.com/y.png' }, items }));
+    expect(quiz.items.map((i) => i.image)).toEqual([png, png, undefined, undefined]);
+    expect(quiz.items[0].imageAlt).toBe('Una silla');
+    expect(warnings.filter((w) => /imagen/.test(w)).length).toBe(2);
+  });
   it('checkpoint defaults to source.end; chapter ends follow the next start', () => {
     const { quiz } = parseQuiz(JSON.stringify(sample));
     expect(checkpointOf(quiz.items[0])).toBe(20);

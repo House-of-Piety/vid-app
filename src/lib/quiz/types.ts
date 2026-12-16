@@ -19,6 +19,10 @@ interface ItemBase {
   source: { start: number; end: number };
   checkpoint?: number;
   tags?: string[];
+  /** Picture shown with the question (a data:image URI, resolved from the file's `images` table). */
+  image?: string;
+  /** What the picture shows, for screen readers (never the answer). */
+  imageAlt?: string;
 }
 
 export interface FlashcardItem extends ItemBase {

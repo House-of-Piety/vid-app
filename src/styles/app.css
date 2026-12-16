@@ -770,6 +770,36 @@ kbd {
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+.quiz-image {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.quiz-image img {
+  display: block;
+  width: 100%;
+  max-height: min(42vh, 360px);
+  object-fit: contain;
+}
+.quiz-image-big {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top) 8px env(safe-area-inset-bottom);
+  background: rgba(0, 0, 0, 0.92);
+  cursor: zoom-out;
+}
+.quiz-image-big img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
 .quiz-prompt {
   font-size: 19px;
   line-height: 1.35;

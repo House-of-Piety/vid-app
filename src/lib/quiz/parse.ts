@@ -11,6 +11,8 @@ export interface ParseResult {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+/** Only embedded pictures: the app never loads anything from the network for a quiz. */
+const IMAGE_URI = /^data:image\/(png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$/;
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
 export function parseQuiz(text: string): ParseResult {
@@ -34,6 +36,11 @@ export function parseQuiz(text: string): ParseResult {
   const d = isObj(raw.defaults) ? raw.defaults : {};
   const playback: PlaybackMode = d.playback === 'off' || d.playback === 'end' || d.playback === 'checkpoints' ? d.playback : 'checkpoints';
 
+  // pictures: a table of data URIs shared by items (`image` is a key of it, or a data URI itself)
+  const images = new Map<string, string>();
+  if (isObj(raw.images)) for (const [k, v] of Object.entries(raw.images)) if (typeof v === 'string' && IMAGE_URI.test(v)) images.set(k, v);
+  const imageOf = (v: unknown) => (typeof v !== 'string' ? undefined : (images.get(v) ?? (IMAGE_URI.test(v) ? v : undefined)));
+
   const warnings: string[] = [];
   const items: QuizItem[] = [];
   const seen = new Set<string>();
@@ -54,7 +61,10 @@ export function parseQuiz(text: string): ParseResult {
       source: { start, end: Math.max(start, end) },
       checkpoint: num(r.checkpoint),
       tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string') : undefined,
+      image: imageOf(r.image),
+      imageAlt: str(r.imageAlt),
     };
+    if (r.image !== undefined && !base.image) warnings.push(`La pregunta ${itemId} no tiene su imagen (falta en el archivo).`);
     if (r.type === 'flashcard') {
       const front = str(r.front);
       const back = str(r.back);

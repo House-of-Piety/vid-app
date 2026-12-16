@@ -102,6 +102,7 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
   return (
     <div className="quiz-card" ref={rootRef}>
       {meta && <div className="quiz-meta muted small">{meta}</div>}
+      {item.image && <QuizImage src={item.image} alt={item.imageAlt ?? 'Imagen de la pregunta'} />}
       {item.type === 'multi' ? (
         <>
           <p className="quiz-prompt">{item.prompt}</p>
@@ -193,5 +194,22 @@ export function QuizCard({ item, progress, onAnswered, footer, meta }: Props) {
       )}
       {footer?.({ answered, right })}
     </div>
+  );
+}
+
+/** The question's picture; tap to see it full screen, tap again to close. */
+function QuizImage({ src, alt }: { src: string; alt: string }) {
+  const [big, setBig] = useState(false);
+  return (
+    <>
+      <button type="button" className="quiz-image" onClick={() => setBig(true)} aria-label={`${alt}. Toca para ampliar`} tabIndex={-1}>
+        <img src={src} alt={alt} draggable={false} />
+      </button>
+      {big && (
+        <div className="quiz-image-big" role="dialog" aria-label={alt} onClick={() => setBig(false)}>
+          <img src={src} alt={alt} />
+        </div>
+      )}
+    </>
   );
 }
