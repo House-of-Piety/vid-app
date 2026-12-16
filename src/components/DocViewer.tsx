@@ -120,7 +120,8 @@ function PracticeView({ doc, onClose }: { doc: NamedFile; onClose: () => void })
       } catch {
         /* start fresh */
       }
-      const text = await (await doc.get()).text();
+      // iPhone (WebKit) never starts lazy images inside this sandboxed srcdoc frame: photos stayed blank (User, 2026-12-16)
+      const text = (await (await doc.get()).text()).replace(/\sloading\s*=\s*["']?lazy["']?/gi, '');
       const s = shim(saved);
       const withShim = /<head[^>]*>/i.test(text) ? text.replace(/<head[^>]*>/i, (h) => h + s) : s + text;
       if (!cancelled) setHtml(withShim);
@@ -155,7 +156,7 @@ function PracticeView({ doc, onClose }: { doc: NamedFile; onClose: () => void })
         </button>
         <span className="doc-title">
           <span className="type-chip type-practice">
-            <Icon name="practice" size={14} /> Practice
+            <Icon name="practice" size={14} /> Práctica
           </span>{' '}
           {displayTitle(doc.name)}
         </span>
