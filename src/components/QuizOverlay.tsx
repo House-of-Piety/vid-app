@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ItemProgress, Quiz, QuizItem } from '../lib/quiz/types';
 import { progressKey } from '../lib/quiz/srs';
 import { recordAnswer } from '../lib/quiz/store';
+import { chapterGivesAway } from '../lib/quiz/parse';
 import { QuizCard } from './QuizCard';
 
 export interface QuizPrompt {
@@ -37,7 +38,8 @@ export function QuizOverlay({ quiz, prompt, mustAnswer, progress, onProgress, on
   if (!item) return null;
   const done = answered?.id === item.id;
   const last = prompt.pos + 1 >= prompt.items.length;
-  const chapter = quiz.chapters.find((c) => c.index === item.chapter)?.title;
+  const title = quiz.chapters.find((c) => c.index === item.chapter)?.title;
+  const chapter = title && chapterGivesAway(item, title) ? undefined : title;
 
   const go = () => {
     setAnswered(null);

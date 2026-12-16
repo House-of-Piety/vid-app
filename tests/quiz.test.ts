@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QuizError, chapterEnds, checkpointOf, parseQuiz } from '../src/lib/quiz/parse';
+import { QuizError, chapterEnds, chapterGivesAway, checkpointOf, parseQuiz } from '../src/lib/quiz/parse';
 import { DAY, isDue, newProgress, nextBox, review } from '../src/lib/quiz/srs';
 import { buildRound, choiceOrder, shuffle, weightedSample } from '../src/lib/quiz/session';
 import { crossedChapterEnd, crossedCheckpoints, isPlayStep } from '../src/lib/quiz/trigger';
@@ -68,6 +68,12 @@ describe('quiz parser', () => {
     expect(quiz.items.map((i) => i.image)).toEqual([png, png, undefined, undefined]);
     expect(quiz.items[0].imageAlt).toBe('Una silla');
     expect(warnings.filter((w) => /imagen/.test(w)).length).toBe(2);
+  });
+  it('hides a chapter title that names the right answer', () => {
+    const it0 = { id: 'x', type: 'choice', chapter: 1, source: { start: 0, end: 1 }, prompt: '¿Movimiento?', choices: ['De Stijl', 'Bauhaus'], answer: 0, shuffle: true } as QuizItem;
+    expect(chapterGivesAway(it0, 'De Stijl')).toBe(true);
+    expect(chapterGivesAway(it0, 'La Bauhaus')).toBe(false);
+    expect(chapterGivesAway({ ...it0, choices: ['Verdadero', 'Falso'] } as QuizItem, 'De Stijl')).toBe(false);
   });
   it('checkpoint defaults to source.end; chapter ends follow the next start', () => {
     const { quiz } = parseQuiz(JSON.stringify(sample));

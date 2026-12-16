@@ -146,3 +146,18 @@ export const checkpointOf = (it: QuizItem) => it.checkpoint ?? it.source.end;
 export function chapterEnds(chapters: QuizChapter[], duration: number): { index: number; end: number }[] {
   return chapters.map((c, i) => ({ index: c.index, end: chapters[i + 1]?.start ?? duration }));
 }
+
+const plain = (x: string) =>
+  x
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+/** The chapter's title would give the answer away (e.g. "¿A qué movimiento pertenece?" in the chapter of that movement). */
+export function chapterGivesAway(it: QuizItem, chapterTitle: string): boolean {
+  const t = plain(chapterTitle);
+  if (t.length < 3) return false;
+  const answers = it.type === 'flashcard' ? [] : it.type === 'choice' ? [it.choices[it.answer]] : it.answers.map((a) => it.choices[a]);
+  return answers.map(plain).some((a) => a.length >= 3 && (t.includes(a) || a.includes(t)));
+}

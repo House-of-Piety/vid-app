@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Grade, ItemProgress, Quiz, QuizItem } from '../lib/quiz/types';
 import { type RoundKind } from '../lib/quiz/session';
-import { answerOf, kindOf, questionOf } from '../lib/quiz/parse';
+import { answerOf, chapterGivesAway, kindOf, questionOf } from '../lib/quiz/parse';
 import { countKinds, loadMix, orderByMix, randomRound, randomRoundSize, saveMix, type StudyMix } from '../lib/quiz/mix';
 import { StudyMixEditor } from './StudyMixEditor';
 import { isDue, progressKey } from '../lib/quiz/srs';
@@ -173,7 +173,7 @@ export function Study({ quiz, warnings, onClose, onWatch }: Props) {
                   <span>
                     {round.pos + 1} de {round.items.length}
                   </span>
-                  <span>{chTitle(cur.chapter)}</span>
+                  <span>{chapterGivesAway(cur, chTitle(cur.chapter)) ? `Capítulo ${cur.chapter}` : chTitle(cur.chapter)}</span>
                 </>
               }
               footer={({ answered: a }) => (
