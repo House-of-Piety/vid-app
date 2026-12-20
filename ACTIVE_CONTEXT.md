@@ -1,14 +1,14 @@
-# Active context — 2026-12-16
+# Active context — 2026-12-20
 
 ## What's live
 
-- **Live now: `3c27439` (2026-12-16)** — deploy run succeeded; the live bundle contains the quiz-picture code.
+- **Live now: `81f0de2` (2026-12-16)** — deploy run succeeded, checked in the live bundle: «Práctica» label in the document viewer (was "Practice") and `loading="lazy"` removed from HTML pages when they open. `3c27439`, also live, brought the items below.
   - **Quiz pictures**: items may carry `image` (key of the file's top-level `images` table of `data:image/…;base64` URIs, or a data URI itself) + `imageAlt`; shown above the question in Study and during playback, tap to enlarge (`QuizCard.tsx` `QuizImage`, `parse.ts` `IMAGE_URI`). Format in [docs/QUIZ.md](docs/QUIZ.md).
   - **Chapter title hidden when it names the answer** (`chapterGivesAway`): shows «Capítulo N» instead (Study and playback overlay).
   - **«Guardar» on each file of an online pack** (`OnlinePacks.tsx` `keepOne`): a video is kept with its chapters, subtitles, quiz and PDF; a document alone; a test is cached for Study. Per-file queue/cancel buttons. Pack button reads «Guardar lo que falta» once part of it is kept.
   - **Updates**: «Actualizar (n)» now counts only files kept (or tests opened) that changed, plus new chapters/subtitles/quiz/PDF of a kept video; files never kept are no longer "updates". `update()` records versions only of the files it fetched. Quiz progress survives an update (same quiz id).
   - Earlier this session (2026-12-15): cancel a running pack download («Cancelar», AbortController in `lib/jobs.ts`); «Añadir zip» in Guardado en la app; fix: «Ver esta parte» opened the pack's PDF instead of its video (`mediaForQuiz` in Home.tsx).
-- **Remote packs (2026-12-15/16)**: «Cultura y Práctica del Proyecto - Lecturas S1-S5»; «Historia del Diseño - Movimientos - Temas 0-7 / 0-3 / 4-7» (videos 82:49 / 49:35 / 33:12; 26 / 16 / 10 chapters). On 2026-12-16 their quizzes got picture questions (420 / 237 / 183 items, 210 / 111 / 99 with a photo) and their guide PDF and read-along PDF were remade in the editorial style of User's example PDFs (catalogue and «guion con fotos»). Remote head `be61d0f`.
+- **Remote packs (2026-12-15/16)**: «Cultura y Práctica del Proyecto - Lecturas S1-S5»; «Historia del Diseño - Movimientos - Temas 0-7 / 0-3 / 4-7» (videos 82:49 / 49:35 / 33:12; 26 / 16 / 10 chapters). On 2026-12-16 their quizzes got picture questions (420 / 237 / 183 items, 210 / 111 / 99 with a photo) and their guide PDF and read-along PDF were remade in the editorial style of User's example PDFs (catalogue and «guion con fotos»). Then the HTML guides were fixed for the iPhone (see Not verified). Remote head `b05ccbb`.
 
 - **2026-12-11 (newest)** — «Varias correctas» question type; Study lets you choose question types, how many of each and their order (also in Ajustes). quizmake now writes far more items; existing packs need their quizzes remade to get them.
 - **2026-12-11 (latest)** — Shorts skip each video's title page by default; Ajustes lets you untick chapters per pack and make each short a whole chapter.
@@ -49,6 +49,7 @@
 
 ## Not verified (to check)
 
+- HTML guides of the movement packs on the iPhone (User's screenshots, 2026-12-16: an opened author showed blank space, no photo and no text, while the movement's own picture did show). Likely cause: the author was a `<details>` inside another `<details>`, which iPhone Safari leaves unpainted. Authors are now a button + `div` (`make_html.py`), works in desktop Chrome; User hasn't confirmed on the iPhone. Lazy loading was the first guess and was wrong (the movement pictures were lazy too).
 - Shorts on a real iPhone: does the first clip need "Toca para reproducir", do the following clips then start by themselves (one shared `<video>`), scroll-snap feel, captions size.
 - The new tab bar and Home layout on the iPhone (safe area at the bottom, sort menu wrapping).
 - Whether the 4.6 GB that Limpiar can't see drops after fully closing and reopening the app on the iPhone.

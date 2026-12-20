@@ -2,6 +2,10 @@
 
 ## Last session
 
+2026-12-16 → 12-20 (after the handover below) — User's iPhone screenshots showed blank authors in the movement packs' HTML guides. Guides rebuilt with buttons instead of nested `<details>` and pushed to Remote (`b05ccbb`); app: «Práctica» label and no lazy pictures in HTML pages, live at `81f0de2` (User approved). Waiting for User to confirm on the iPhone. The pack generators are now in the local `tts-studio` git repo.
+
+Earlier:
+
 2026-12-15 / 12-16 — Study packs on the ProDesk: «Cultura y Práctica del Proyecto - Lecturas S1-S5» (46:11, 17 chapters, 87 items) and three movement packs «Historia del Diseño - Movimientos - Temas 0-7 / 0-3 / 4-7» (all movements, authors and objects of temas 0–7, built from a data model in `~/tts-studio/jobs/mov/`), each with an HTML and a PDF guide. App: cancel a pack download, «Añadir zip», fix «Ver esta parte» opening the PDF, then (12-16) **picture questions in quizzes**, chapter title hidden when it gives the answer away, **«Guardar» per file** of an online pack and updates limited to kept files. The movement packs got 210 / 111 / 99 picture questions (slide photos with every word painted out) and their PDFs were remade in the style of User's three example PDFs (catalogue + script with photos). Live at `3c27439` (User approved the vid-app push). Materials exam clarified: practise describing the physics of a part, answers saved; nothing built. Checked in desktop Chrome only.
 
 Earlier:
@@ -24,6 +28,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-16 — Movement packs' HTML guides: authors open with a button, not a nested `<details>` (blank on the iPhone). Remote `e841e42`, `5ae7349`, `b05ccbb`.
+- 2026-12-16 — App: «Práctica» label; `loading="lazy"` stripped from HTML pages (`81f0de2`). Deployed to vid-app.
 - 2026-12-16 — Movement packs: guide PDF = catalogue (cover, index, movement header + «Rasgos que lo definen», author, object with photo / ÉPOCA / SE IDENTIFICA POR); read-along PDF = script with photos (minute per paragraph, photos beside object paragraphs, «Recuerda» boxes). HTML printed by Chrome headless (`editorial.py`, `catalog.py`, `guion.py` in `~/tts-studio/jobs/mov/`). PDFs went from ~50 MB to 2–7 MB. Remote `f4a1822`, `fc2bcb9`, `be61d0f`.
 - 2026-12-16 — Picture quiz items in the movement packs (`gen_quiz.py` `image_items`, `qimg.py`, `build_quiz.py` embeds an `images` table; practice page shows them). Remote `fccc53d`, `6fa515f`, `f413d59`.
 - 2026-12-16 — App: chapter title hidden when it names the answer (`3c27439`); «Guardar» per file, updates only for kept files (`c7ae004`); quiz pictures (`eb80912`). Deployed to vid-app.
@@ -65,6 +71,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
+- [ ] iPhone: update the movement packs, open an author in an HTML guide and confirm photo, text and objects show (User).
 - [ ] iPhone: reopen the app, update the kept movement packs («Actualizar (n)»), try picture questions, per-file «Guardar» and the new PDFs (User).
 - [ ] Materials exam / exam archive: decide whether to build the photo practice now (with Historia photos) or wait for the exam photos (User); design in ACTIVE_CONTEXT.
 - [ ] Optional: install Ollama + a small Qwen vision model on the ProDesk (needs User's OK; CPU-only, ~1–2 min per photo) — only if User wants automatic feedback later.
@@ -154,7 +161,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Where everything lives
 
-- Movement packs data and generators (ProDesk, not in a git repo; `~/tts-studio/jobs/` is gitignored): `~/tts-studio/jobs/mov/` — `data_a/b/c.py` (movements → authors → objects), `build.py` (script + config), `gen_quiz.py`, `qimg.py` (slide photos with words painted out → `qimg/`), `catalog.py` / `guion.py` / `editorial.py` (editorial PDFs), `make_html.py` (HTML guide). Jobs `mov_all`, `mov_03`, `mov_47`; finish with `pack.py` in each job (zips + pushes to Remote).
+- Movement packs data and generators (ProDesk; sources in the local-only `tts-studio` git repo, images / audio not in git): `~/tts-studio/jobs/mov/` — `data_a/b/c.py` (movements → authors → objects), `build.py` (script + config), `gen_quiz.py`, `qimg.py` (slide photos with words painted out → `qimg/`), `catalog.py` / `guion.py` / `editorial.py` (editorial PDFs), `make_html.py` (HTML guide). Jobs `mov_all`, `mov_03`, `mov_47`; finish with `pack.py` in each job (zips + pushes to Remote).
 - Live site: https://house-of-piety.github.io/vid-app/
 - Deploy repo (public): https://github.com/House-of-Piety/vid-app — remote `pages`.
 - Dev + docs repo (private): https://github.com/House-of-Piety/Video-control — remote `origin`.
