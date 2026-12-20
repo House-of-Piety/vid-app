@@ -120,7 +120,7 @@ function PracticeView({ doc, onClose }: { doc: NamedFile; onClose: () => void })
       } catch {
         /* start fresh */
       }
-      // iPhone (WebKit) never starts lazy images inside this sandboxed srcdoc frame: photos stayed blank (User, 2026-12-16)
+      // The whole page is already in memory, so lazy loading gains nothing here; load every picture at once.
       const text = (await (await doc.get()).text()).replace(/\sloading\s*=\s*["']?lazy["']?/gi, '');
       const s = shim(saved);
       const withShim = /<head[^>]*>/i.test(text) ? text.replace(/<head[^>]*>/i, (h) => h + s) : s + text;
