@@ -2,6 +2,15 @@
 
 ## Last session
 
+2026-12-24 — Handover before User moves to **another PC**; no app code changed. Steps for the new PC: [README.md](README.md#setting-up-a-new-pc). It closes two sessions:
+
+- **App session (2026-12-11 → 12-12)**: Shorts now picks up packs kept after it was first opened (a friend's packs didn't show); the pack zip button says «Guardar como zip» in Guardado, En este dispositivo and En línea, and on phones a pack's buttons sit on their own row; **save queue** (`lib/jobs.ts`): tap several packs and they are saved one after another, «En cola ✕» takes one out. Later sessions built on it (cancel a running download, «Guardar» per file).
+- **AI tutor idea (latest session, talk only, nothing built)**: User wants a locally run study tutor with an original anime-style character and a calm voice: lesson board, narration with captions, timeline, typed / spoken questions, pointing at the board. Details and proposal in [ACTIVE_CONTEXT.md](ACTIVE_CONTEXT.md#ai-study-tutor-idea).
+
+Checked today on the current `main`: type check passes, 139 tests pass (3 live ones skipped). The app code is that of `81f0de2`; later commits change a comment, the docs and a helper script only.
+
+Earlier:
+
 2026-12-16 → 12-20 (after the handover below) — User's iPhone screenshots showed blank authors in the movement packs' HTML guides. Guides rebuilt with buttons instead of nested `<details>` and pushed to Remote (`b05ccbb`); app: «Práctica» label and no lazy pictures in HTML pages, live at `81f0de2` (User approved). Waiting for User to confirm on the iPhone. The pack generators are now in the local `tts-studio` git repo.
 
 Earlier:
@@ -28,6 +37,10 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2026-12-24 — `scripts/pre-push`: copy of the local privacy hook, so a new clone can install it; new-PC steps in README.
+- 2026-12-12 — Save queue for Guardar en la app / Guardar como zip / online downloads (`7c5ee83`; `lib/jobs.ts`, `tests/jobs.test.ts`).
+- 2026-12-12 — Zip button reads «Guardar como zip», also on online packs; pack buttons on their own row on phones (`8966c6d`, `a5e3c21`).
+- 2026-12-11 — Shorts reloads when what is kept changes (`15329e5`).
 - 2026-12-16 — Movement packs' HTML guides: authors open with a button, not a nested `<details>` (blank on the iPhone). Remote `e841e42`, `5ae7349`, `b05ccbb`.
 - 2026-12-16 — App: «Práctica» label; `loading="lazy"` stripped from HTML pages (`81f0de2`). Deployed to vid-app.
 - 2026-12-16 — Movement packs: guide PDF = catalogue (cover, index, movement header + «Rasgos que lo definen», author, object with photo / ÉPOCA / SE IDENTIFICA POR); read-along PDF = script with photos (minute per paragraph, photos beside object paragraphs, «Recuerda» boxes). HTML printed by Chrome headless (`editorial.py`, `catalog.py`, `guion.py` in `~/tts-studio/jobs/mov/`). PDFs went from ~50 MB to 2–7 MB. Remote `f4a1822`, `fc2bcb9`, `be61d0f`.
@@ -50,7 +63,6 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - 2026-12-10 — PDF viewer: pinch / Ctrl+wheel zoom 40–600 %, bookmarks + list, highlight / underline (snap to text lines) / notes, stored per PDF in IndexedDB; Help text; `tests/pdfNotes.test.ts`.
 - 2026-12-10 — `skills/kokoromake/`: make_source_pdf.py handles `.html` sources and no longer crashes cleaning its temp folder on Windows; title length limit documented.
 - 2026-12-10 — Remote repo: Historia Temas 0, 1, 2, 3, 6, 7 added; old Tema 4 pack removed (v2 kept); Sample kept.
-
 - 2026-12-04 — PiP: iPhone Home Screen apps refuse it (Apple / WebKit bug 303885); the button now says so and points to a Safari tab instead of doing nothing.
 - 2026-12-04 — Online packs (download study zips from the private Remote repo); Remote repo created with README, push-packs.py/.cmd and Sample.zip.
 - 2026-12-03 — Auto-deploy: `origin` pushes to both Video-control and vid-app; local pre-push hook blocks non-no-reply e-mails and local user paths. Background-play fix deployed (`809f516`).
@@ -71,6 +83,9 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
+- [ ] New PC: follow README «Setting up a new PC» (hook, no-reply e-mail, both push URLs) **before the first push**.
+- [ ] Before leaving the old PC: copy the `tts-studio` folder if packs will be made on the new one. It has no GitHub copy (User's rule: local only) (User).
+- [ ] AI tutor: User to say which PC it will run on (graphics card and its memory, RAM) and who writes the lessons (Claude recommended, or local AI only).
 - [ ] iPhone: update the movement packs, open an author in an HTML guide and confirm photo, text and objects show (User).
 - [ ] iPhone: reopen the app, update the kept movement packs («Actualizar (n)»), try picture questions, per-file «Guardar» and the new PDFs (User).
 - [ ] Materials exam / exam archive: decide whether to build the photo practice now (with Historia photos) or wait for the exam photos (User); design in ACTIVE_CONTEXT.
@@ -80,42 +95,24 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [x] Cancel download, «Añadir zip», «Ver esta parte» fix (2026-12-15).
 - [ ] Try Ajustes on the iPhone: leave packs out of Shorts, priorities, and whether checkpoint questions now come after the explanation (default 20 s + end of sentence); adjust the delay if not (User).
 - [ ] Update User's installed quizmake skill from `skills/quizmake/` (checkpoints after the explanation).
-- [x] Settings tab: Shorts packs / priority / round size / quiz frequency, checkpoint delay (2026-12-11).
-- [x] Shorts: skip the title page, choose chapters per pack, whole chapter per short (2026-12-11).
-- [x] Select-all questions, Study type mix (types / how many / order), quizmake writes many more items (2026-12-11).
 - [ ] Remake the quizzes of the existing packs with the new quizmake (many more items, select-all) and push them to Remote; update User's installed quizmake / study skills from `skills/` (User).
 - [ ] Try Shorts, the new Home and Search on the iPhone; report what feels wrong (User).
 - [ ] Exam simulator: User will describe it; design and build in Castellano.
 - [ ] Shorts phase B: `shorts.json` from Kokoromake (curated clips, titles, images, timeline facts) when User wants it.
 - [ ] Check whether the ~4.6 GB the app can't see drops after fully closing the app on the iPhone (User).
-- [x] Whole app in Castellano (2026-12-11).
-- [x] Tab bar, new Home, Search, On device, Shorts (2026-12-11).
-- [x] Durations and totals; storage clean-up (2026-12-10).
 - [ ] Try the PDF zoom / bookmarks / highlights / notes on the iPhone, beside the player and on their own (User).
 - [ ] Decide on Tema 2's two corrected facts (keep corrections or match the text).
 - [ ] Update User's installed kokoromake / study skills from `skills/` (claude.ai plugin is older).
-- [x] PDF zoom, bookmarks, annotations (2026-12-10).
-- [x] Historia del Diseño packs 0–3, 6, 7 on Remote (2026-12-10).
-
 - [ ] Create the fine-grained token for House-of-Piety/Remote (Contents: Read-only) and connect it in the app on PC and iPhone (User). Keep the Sample pack on Remote: `tests/remote.test.ts` uses it (User, 2026-12-10).
-- [x] Remote repo + Online packs in the app (2026-12-04).
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
 - [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
-- [x] Zip feature deployed to vid-app at `6f24348` (2026-12-03).
 - [ ] Update the installed `study` skill/plugin from `skills/study/SKILL.md` (it now writes `<name>.zip`).
-- [x] Background-play fix deployed at `809f516`; pushes now deploy automatically (2026-12-03).
 - [ ] Answer the remaining quiz open questions (docs/QUIZ.md §8).
 - [ ] Run [docs/IPHONE_TEST.md](docs/IPHONE_TEST.md) on the iPhone (User).
 - [ ] Fix issues found by the iPhone test, then `git push` (deploys automatically).
 - [ ] Confirm the live site cold-starts with the network off (Edge, installed as an app).
 - [ ] Try "Open folder" in Edge with a real Kokoromake output folder, including the reopen-permission flow after restarting.
 - [ ] Optional: update GitHub Actions versions when Node-24 releases are out.
-- [x] Study .zip: open in place, Save as zip; study skill writes a stored zip (2026-12-03).
-- [x] Quiz phases 1, 2, 4 deployed to vid-app at `ff0ee39` (2026-12-03).
-- [x] Author e-mail fixed in history (2026-12-03).
-- [x] Captions centred, speed panel, pinch zoom; redeployed (2026-11-24).
-- [x] Deploy to GitHub Pages (2026-11-23).
-- [x] Check vid-app for personal information (2026-11-23).
 
 ## Needs testing
 
@@ -140,13 +137,15 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending decisions
 
+- AI tutor: build it or not, on which PC, and who writes the lessons — see ACTIVE_CONTEXT.
 - Kindle Paperwhite 2024 for Chapter Player: not feasible (answered 2026-12-10). For a bigger, distraction-free screen: iPad + Guided Access (recommended) or an Android tablet in kiosk mode; e-ink Android (Boox) only for audio + reading.
-
 - ~~Cloud library for zips~~ built 2026-12-04 as Online packs (download only, no encryption; Releases ruled out: no CORS). Original note (2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
 - Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Phases 1, 2, 4 built; 3 later, 6 skipped.
 
 ## Risks
 
+- `tts-studio` (pack generators, job sources) exists only on the old PC. The finished packs are safe on Remote.
+- A new clone has no pre-push hook and only one push URL until README's new-PC steps are done: without the hook nothing stops a personal e-mail or local path from reaching the public repo.
 - Shorts plays every clip through one shared `<video>` so iOS lets it start without a new tap; untested on iOS — if it fails, clips may need a tap each.
 - The time-spent counter starts at zero from 2026-12-11; packs listened to before show "0 min".
 - Remote repo only grows (git keeps deleted packs in history); GitHub wants repos well under 5 GB. If it gets too big, make a fresh repo.

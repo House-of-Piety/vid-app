@@ -1,4 +1,6 @@
-# Active context — 2026-12-20
+# Active context — 2026-12-24
+
+**User is moving to another PC.** Setup steps: [README.md](README.md#setting-up-a-new-pc). Nothing is left uncommitted: Video-control and Remote are pushed; `tts-studio` is committed but local only.
 
 ## What's live
 
@@ -76,12 +78,28 @@
 - GitHub Actions warns that `actions/*@v4/v5` run on Node 20 (deprecated, forced to Node 24). Harmless for now.
 - `npm audit`: moderate issues in a build-time dependency of vite-plugin-pwa (not shipped).
 
+## AI study tutor (idea)
+
+User's brief (latest session; nothing built, no decision to build yet):
+
+- Goal: a locally run AI study tutor with an anime character and "a calm, clear, non-distracting voice".
+- Wanted: lesson board (diagrams, graphs, step-by-step equations, highlighted final formula), character panel beside it, narration with captions, timeline with named sections, play / previous / next / replay / speed, "Ask me anything" box with a microphone, pointing at something on the board, a note that the voice is computer-generated. Possibly live voice, pen / highlighter / flag tools, transcript, interactive diagrams.
+- Tone: "Neutral, friendly, concise"; "No pet names, ASMR effects or role-play".
+
+Proposal given: lessons prepared in advance as files of timed board steps matched to Kokoro narration, reusing Chapter Player's chapters / captions / speed; interactive diagrams from tested templates; only the questions answered live by a local model that gets the current step and its source text; an original 2D character. First version = one short lesson with typed questions; microphone, pointing and pen later. Recommended: Claude writes the lessons, playback and questions run locally.
+
+Hardware (estimates, not tested): on the ProDesk only slow, short answers; a gaming PC with 8 GB or more of graphics memory makes live voice realistic, 12 GB+ and 32 GB RAM advised. User asked about an HP Omen (unconfirmed reading of "hp oh man"); not known whether that is the new PC. To check there: `nvidia-smi --query-gpu=name,memory.total --format=csv`.
+
+Open: whether it is its own project or part of Chapter Player. Chapter Player's offline / no-backend rule would need an exception for live questions.
+
 ## Half-done
 
 - Quiz: phase 3 (calculation items + number pad; `calc` items are skipped with a warning for now) — User: can wait. Phase 6 (VR answering) skipped. Also not built: `pendingQuizItem` on resume, Home due-count badge. See [docs/QUIZ.md](docs/QUIZ.md).
 
 ## Next steps, in order
 
+0. New PC: README setup steps, then `/devstart`.
+0. AI tutor: get the target PC's graphics card, its memory and RAM, and User's choice of who writes the lessons.
 0. User (2026-12-16): close and reopen the app on the iPhone, Online → Actualizar, then «Actualizar (n)» on each kept movement pack; try the picture questions, per-file «Guardar», and the new PDFs. Report what feels wrong.
 0. User: reload the app on the iPhone (update banner → «Recargar»), try Shorts, the new Home (sub-tabs, filters, sort) and the PDF tools, and report what feels wrong.
 0. User will ask about an **exam simulator** next (mentioned 2026-12-11; nothing designed yet). Write it in Castellano from the start.

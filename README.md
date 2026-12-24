@@ -63,6 +63,29 @@ npm run preview    # production build with the service worker: http://localhost:
 
 Regenerate test fixtures (needs ffmpeg on PATH): `npm run fixtures`, `npm run fixtures:qr` and `npm run fixtures:zip` (Python). Regenerate the icons: `npm run icons`.
 
+## Setting up a new PC
+
+Needs Git, Node.js 22+ (LTS) and, for fixtures and study packs, ffmpeg and Python. Sign in to GitHub with the account that can push to House-of-Piety.
+
+```powershell
+git clone https://github.com/House-of-Piety/Video-control.git
+cd Video-control
+git config user.name "<GitHub login>"
+git config user.email "<id>+<login>@users.noreply.github.com"
+Copy-Item scripts/pre-push .git/hooks/pre-push
+git remote add pages https://github.com/House-of-Piety/vid-app.git
+git remote set-url --add --push origin https://github.com/House-of-Piety/Video-control.git
+git remote set-url --add --push origin https://github.com/House-of-Piety/vid-app.git
+npm install
+npm test
+```
+
+- The e-mail must be the GitHub no-reply one (GitHub → Settings → Emails): vid-app is public. The hook refuses pushes with any other e-mail or with local user paths.
+- After the two `set-url` lines, every `git push` of `main` **publishes the app**. Leave out the vid-app one to push without deploying.
+- Study packs: also clone [House-of-Piety/Remote](https://github.com/House-of-Piety/Remote) (private, several GB). The pack generators are in a separate `tts-studio` folder with no GitHub copy: copy it from the old PC, with the Kokoro models (`~/kokoro`), and follow its `SETUP.md`.
+- Not in Git: `tmp-media/` (local test media; optional).
+- What the app keeps (packs, positions, quiz progress, PDF notes, settings, the GitHub token) lives in each browser and doesn't move with the repo. On the new PC open the live site, connect the repo again with a token and keep the packs again. The iPhone isn't affected.
+
 ## Repositories and deploy
 
 The same `main` branch lives in two repositories:
@@ -84,7 +107,7 @@ Pages setup (already done): vid-app is public, **Settings → Pages → Source**
 
 ## Study zips
 
-A `.zip` with the media and its `.vtt` / `.quiz.json` files inside can be opened directly (Open file(s), drag-and-drop, or inside an opened folder); nothing is unpacked. The ⤓ button on a file saves it with its sidecars as one `.zip`. Zips should be made without compression (the `study` skill does this) so videos play straight from the zip.
+A `.zip` with the media and its `.vtt` / `.quiz.json` files inside can be opened directly (Open file(s), drag-and-drop, or inside an opened folder); nothing is unpacked. «Guardar como zip» on a pack saves all of it as one `.zip`. Several packs can be tapped at once; they are saved one after another. Zips should be made without compression (the `study` skill does this) so videos play straight from the zip.
 
 ### Online packs (private GitHub repo)
 
