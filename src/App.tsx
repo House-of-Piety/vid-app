@@ -10,15 +10,16 @@ import { Study } from './components/Study';
 import { Shorts } from './components/Shorts';
 import { TabBar, type Tab } from './components/TabBar';
 import { Settings } from './components/Settings';
+import type { Playlist } from './lib/playlist';
 import type { Quiz } from './lib/quiz/types';
 
 type Screen =
   | { name: 'home' }
-  | { name: 'player'; item: MediaItem; startAt?: number }
+  | { name: 'player'; item: MediaItem; startAt?: number; playlist?: Playlist }
   | { name: 'help' }
   | { name: 'doc'; doc: NamedFile }
   | { name: 'vr-settings' }
-  | { name: 'study'; quiz: Quiz; warnings: string[]; item?: MediaItem };
+  | { name: 'study'; quiz: Quiz; warnings: string[]; item?: MediaItem; playlist?: Playlist };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -97,6 +98,7 @@ export function App() {
           tab={tab === 'shorts' || tab === 'settings' ? 'home' : tab}
           visible={screen.name === 'home' && tab !== 'shorts' && tab !== 'settings'}
           onOpen={(item) => go({ name: 'player', item })}
+          onPlayAll={(playlist, item) => go({ name: 'player', item, playlist })}
           onOpenDoc={(doc) => go({ name: 'doc', doc })}
           onHelp={() => go({ name: 'help' })}
           onVRSettings={() => go({ name: 'vr-settings' })}
@@ -122,11 +124,12 @@ export function App() {
       {screen.name === 'home' && <TabBar tab={tab} onTab={setTab} />}
       {screen.name === 'player' && (
         <Player
-          key={`${screen.item.id}|${screen.startAt ?? ''}`}
+          key={`${screen.item.id}|${screen.startAt ?? ''}|${screen.playlist?.title ?? ''}`}
           item={screen.item}
           startAt={screen.startAt}
+          playlist={screen.playlist}
           onClose={back}
-          onStudy={(quiz, warnings) => go({ name: 'study', quiz, warnings, item: screen.item })}
+          onStudy={(quiz, warnings, item) => go({ name: 'study', quiz, warnings, item, playlist: screen.playlist })}
         />
       )}
       {screen.name === 'study' && (
@@ -135,7 +138,7 @@ export function App() {
           quiz={screen.quiz}
           warnings={screen.warnings}
           onClose={back}
-          onWatch={screen.item ? (t) => setScreen({ name: 'player', item: screen.item!, startAt: t }) : undefined}
+          onWatch={screen.item ? (t) => setScreen({ name: 'player', item: screen.item!, startAt: t, playlist: screen.playlist }) : undefined}
         />
       )}
       {screen.name === 'help' && <Help onClose={back} />}

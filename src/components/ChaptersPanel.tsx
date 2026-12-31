@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import type { Chapter } from '../lib/chapters/types';
 import { formatTime } from '../lib/chapterNav';
 import { Icon } from './Icons';
@@ -8,13 +8,18 @@ interface Props {
   chapters: Chapter[];
   current: number;
   sourceLabel: string;
+  /** Play all: the video that starts at each of these chapters. */
+  sections?: { first: number; title: string }[];
   onPick: (i: number) => void;
   onClose: () => void;
   onVR: () => void;
 }
 
 /** Side drawer on PC, bottom sheet on phones (CSS decides). */
-export function ChaptersPanel({ open, chapters, current, sourceLabel, onPick, onClose, onVR }: Props) {
+export function ChaptersPanel({ open, chapters, current, sourceLabel, sections, onPick, onClose, onVR }: Props) {
+  const sectionAt = (i: number) => sections?.find((s) => s.first === i);
+  /** Chapters are numbered inside their video. */
+  const numberOf = (i: number) => i + 1 - (sections?.reduce((n, s) => (s.first <= i ? s.first : n), 0) ?? 0);
   const listRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
@@ -44,16 +49,19 @@ export function ChaptersPanel({ open, chapters, current, sourceLabel, onPick, on
         ) : (
           <ol ref={listRef}>
             {chapters.map((c, i) => (
-              <li key={i} aria-current={i === current ? 'true' : undefined}>
-                <button onClick={() => onPick(i)}>
-                  <span className="ch-num">{i + 1}</span>
-                  <span className="ch-title">{c.title}</span>
-                  <span className="ch-time">
-                    {formatTime(c.start)}
-                    <small>{formatTime(c.end - c.start)}</small>
-                  </span>
-                </button>
-              </li>
+              <Fragment key={i}>
+                {sectionAt(i) && <li className="ch-section">{sectionAt(i)!.title}</li>}
+                <li aria-current={i === current ? 'true' : undefined}>
+                  <button onClick={() => onPick(i)}>
+                    <span className="ch-num">{numberOf(i)}</span>
+                    <span className="ch-title">{c.title}</span>
+                    <span className="ch-time">
+                      {formatTime(c.start)}
+                      <small>{formatTime(c.end - c.start)}</small>
+                    </span>
+                  </button>
+                </li>
+              </Fragment>
             ))}
           </ol>
         )}

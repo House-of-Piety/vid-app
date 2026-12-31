@@ -42,7 +42,8 @@ import { saveFile } from '../lib/zipMedia';
 import { cancelJob, enqueueJob, isCancelled, jobOf, jobsBusy, useJobs, type JobsState } from '../lib/jobs';
 import type { Quiz } from '../lib/quiz/types';
 import { Icon } from './Icons';
-import { PackView, sidecarList, type PackRow, type TypeFilter } from './PackView';
+import type { Playlist } from '../lib/playlist';
+import { PackView, PlayAllButton, sidecarList, type PackRow, type TypeFilter } from './PackView';
 
 interface Props {
   visible: boolean;
@@ -52,6 +53,7 @@ interface Props {
   keepPack: (media: MediaItem[], docs: NamedFile[], onProgress: (p: number) => void) => Promise<number>;
   kept: ImportedItem[];
   onOpen: (item: MediaItem) => void;
+  onPlayAll: (playlist: Playlist, from: MediaItem) => void;
   onOpenDoc: (doc: NamedFile) => void;
   onStudy: (quiz: Quiz, warnings: string[], item?: MediaItem) => void;
   onQuizzesChanged: () => Promise<void>;
@@ -99,6 +101,7 @@ export function OnlinePacks({
   keepPack,
   kept,
   onOpen,
+  onPlayAll,
   onOpenDoc,
   onStudy,
   onQuizzesChanged,
@@ -296,6 +299,7 @@ export function OnlinePacks({
                     setVersions(await loadKeptVersions());
                   }}
                   onOpen={onOpen}
+                  onPlayAll={onPlayAll}
                   onOpenDoc={onOpenDoc}
                   onStudy={onStudy}
                   onQuizzesChanged={onQuizzesChanged}
@@ -355,6 +359,7 @@ interface FolderProps {
   keepPack: Props['keepPack'];
   onKeptVersions: (files: RemoteFile[]) => Promise<void>;
   onOpen: Props['onOpen'];
+  onPlayAll: Props['onPlayAll'];
   onOpenDoc: Props['onOpenDoc'];
   onStudy: Props['onStudy'];
   onQuizzesChanged: Props['onQuizzesChanged'];
@@ -372,6 +377,7 @@ function FolderPack({
   keepPack,
   onKeptVersions,
   onOpen,
+  onPlayAll,
   onOpenDoc,
   onStudy,
   onQuizzesChanged,
@@ -446,6 +452,22 @@ function FolderPack({
       onOpen(m);
     } catch (e) {
       onMessage(`No se pudo abrir «${m.name}»: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  /** Play all: kept videos from the app; the others are downloaded one at a time, the next one while one plays. */
+  async function playAll(p: Playlist, from: MediaItem) {
+    const best = (m: MediaItem) => {
+      const k = keptMedia(m.name, m.folder);
+      return k ? importedToMedia(k) : m;
+    };
+    const items = p.items.map(best);
+    const first = items[p.items.indexOf(from)];
+    try {
+      if (first === from) await fetchOne(named.find((x) => x.get === from.getFile)!, `Abriendo ${from.ext.toUpperCase()}`);
+      onPlayAll({ ...p, items, online: true }, first);
+    } catch (e) {
+      onMessage(`No se pudo abrir «${from.name}»: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -730,6 +752,7 @@ function FolderPack({
           <CancelButton cancelling={job.running.cancelling} onCancel={() => cancelJob(pack.path)} />
         ) : (
           <>
+            <PlayAllButton title={pack.name} media={media} disabled={locked} onPlay={(p, from) => void playAll(p, from)} />
             {changed.length > 0 && (
               <button
                 className="btn small-btn primary"

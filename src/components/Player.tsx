@@ -1,10 +1,10 @@
 import { addPackTime, flushPackTime } from '../lib/packTime';
-import { noteDuration } from '../lib/durations';
+import { durationOf, noteDuration, useDurations } from '../lib/durations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem } from '../lib/media';
 import { isIOS, playabilityProblem } from '../lib/media';
-import { blobSource, loadChapters, parseVtt, cueText, type Chapter, type ChapterSource, type Cue } from '../lib/chapters';
-import { chapterIndexAt, formatTime, nextChapterTime, prevChapterTime } from '../lib/chapterNav';
+import { blobSource, loadChapters, parseVtt, vttToChapters, cueText, type Chapter, type ChapterSource, type Cue } from '../lib/chapters';
+import { chapterIndexAt, formatTime, nextChapterTime, PREV_RESTART_THRESHOLD, prevChapterTime } from '../lib/chapterNav';
 import { isFinished, resumeKey, resumePosition, type ResumeState } from '../lib/resume';
 import { getResume, saveResume } from '../lib/resumeStore';
 import { displayTitle, drawCover, hashHue } from '../lib/cover';
@@ -19,14 +19,17 @@ import { askTimes, checkpointItems, crossedChapterEnd, crossedCheckpoints, RECEN
 import { loadQuizTiming, onSettingsChange } from '../lib/settings';
 import { progressKey } from '../lib/quiz/srs';
 import type { ItemProgress, PlaybackMode, Quiz, QuizItem, QuizSettings } from '../lib/quiz/types';
+import { buildTimeline, locate, locateChapter, rememberPlayAll, type Playlist } from '../lib/playlist';
 import { NO_ZOOM, clampZoom, panZoom, pinchZoom, snapZoom, visiblePicture, zoomBox, type Pt, type Zoom } from '../lib/zoom';
 
 interface Props {
   item: MediaItem;
   /** Start here instead of the saved position ("Watch this part" from Study). */
   startAt?: number;
+  /** "Play all": the pack's videos one after another on one timeline, starting with `item`. */
+  playlist?: Playlist;
   onClose: () => void;
-  onStudy?: (quiz: Quiz, warnings: string[]) => void;
+  onStudy?: (quiz: Quiz, warnings: string[], item: MediaItem) => void;
 }
 
 const MODE_LABEL: Record<PlaybackMode, string> = { off: 'No', end: 'Al final de cada capítulo', checkpoints: 'En los puntos de control' };
@@ -88,7 +91,17 @@ function centreCue(c: TextTrackCue) {
   }
 }
 
-export function Player({ item, startAt, onClose, onStudy }: Props) {
+export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClose, onStudy }: Props) {
+  // Play all: which video is on. The player (and its media element) stays; only the file changes, so iOS keeps
+  // letting it play without a new tap.
+  const [part, setPart] = useState<{ index: number; startAt?: number; paused?: boolean }>(() => ({
+    index: Math.max(0, playlist?.items.indexOf(firstItem) ?? 0),
+    startAt: firstStartAt,
+  }));
+  const item = playlist ? playlist.items[part.index] : firstItem;
+  const startAt = part.startAt;
+  const itemRef = useRef(item);
+  itemRef.current = item;
   const ios = useMemo(isIOS, []);
   const isVideo = item.kind === 'video';
   const mediaRef = useRef<MediaEl>(null);
@@ -185,13 +198,57 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const keyRef = useRef<string | null>(null);
   const savedRef = useRef<ResumeState | null>(null);
   const readyRef = useRef(false);
+  /** Play all: the next video's file, asked for ahead of time so the change is quick (online: downloaded). */
+  const nextFileRef = useRef<{ item: MediaItem; file: Promise<File | null> } | null>(null);
   const lastElRef = useRef<HTMLMediaElement | null>(null);
   const skipSeekSaveRef = useRef(false);
   const chaptersRef = useRef<Chapter[]>([]);
   const lastIdxRef = useRef(-1);
   chaptersRef.current = chapters;
 
-  const chapterIdx = chapterIndexAt(chapters, scrub ?? time);
+  // Play all: one timeline over all the videos. `scrub` and the seek bar are in its seconds; `time` and
+  // `chapters` stay those of the video that is on (quiz, captions and the PDF use them).
+  const knownDurations = useDurations(playlist?.items.map((i) => ({ name: i.name, size: i.size, kind: i.kind })) ?? []);
+  const [partChapters, setPartChapters] = useState<Record<string, Chapter[]>>({});
+  useEffect(() => {
+    if (!playlist) return;
+    let cancelled = false;
+    for (const it of playlist.items) {
+      void (async () => {
+        const vtt = (await it.getChaptersVtt?.().then((f) => f.text())) ?? null;
+        const chs = vtt ? vttToChapters(vtt) : playlist.online ? [] : (await loadChapters(blobSource(await it.getFile()))).chapters;
+        if (!cancelled && chs.length) setPartChapters((m) => ({ ...m, [it.id]: chs }));
+      })().catch(() => undefined); // shown as one chapter until it is opened
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [playlist]);
+  const timeline = useMemo(
+    () =>
+      playlist
+        ? buildTimeline(
+            playlist.items.map((it, i) => {
+              const chs = i === part.index && chapters.length ? chapters : partChapters[it.id] ?? [];
+              const known = durationOf(knownDurations, it.name, it.size) ?? chs[chs.length - 1]?.end ?? 0;
+              return { title: displayTitle(it.name), duration: i === part.index && duration > 0 ? duration : known, chapters: chs };
+            }),
+          )
+        : null,
+    // knownDurations is one shared Map: its size tells when it has grown
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [playlist, part.index, chapters, partChapters, knownDurations.size, duration],
+  );
+  const timelineRef = useRef(timeline);
+  timelineRef.current = timeline;
+  const partIndexRef = useRef(part.index);
+  partIndexRef.current = part.index;
+  const offset = timeline?.starts[part.index] ?? 0;
+  const barChapters = timeline?.chapters ?? chapters;
+  const barDuration = timeline?.total ?? duration;
+  const barIdx = chapterIndexAt(barChapters, scrub ?? offset + time);
+
+  const chapterIdx = chapterIndexAt(chapters, timeline ? time : (scrub ?? time));
   const chapter = chapterIdx >= 0 ? chapters[chapterIdx] : undefined;
   const title = displayTitle(item.name);
 
@@ -202,7 +259,9 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     readyRef.current = false;
     keyRef.current = null;
     (async () => {
-      const file = await item.getFile();
+      const next = nextFileRef.current?.item === item ? nextFileRef.current.file : null;
+      nextFileRef.current = null;
+      const file = (await next) ?? (await item.getFile());
       if (cancelled) return;
       fileRef.current = file;
       const u = URL.createObjectURL(file);
@@ -301,19 +360,25 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     return () => {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', save);
-      save(); // leaving the player
+      save(); // leaving the player, or this video when playing all
+    };
+  }, [save]);
+  useEffect(
+    () => () => {
       lastElRef.current?.pause(); // a detached media element would otherwise keep playing
       videoElRef.current?.pause();
       bgAudioRef.current?.pause();
       if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => undefined);
-    };
-  }, [save]);
+    },
+    [],
+  );
 
   // ---------- media events ----------
-  const onLoadedMetadata = async () => {
-    const el = mediaRef.current!;
+  const onLoadedMetadata = async (el: MediaEl) => {
+    if (isVideo && el !== (bgAudioRef.current as unknown as MediaEl)) videoElRef.current = el;
+    // Playing all in the background, both elements load the next file; the one in charge goes on.
+    if (el !== mediaRef.current) return;
     lastElRef.current = el;
-    if (isVideo) videoElRef.current = el;
     const file = fileRef.current;
     const d = el.duration;
     setDuration(d);
@@ -322,8 +387,9 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     const key = resumeKey(item.name, file.size, d);
     keyRef.current = key;
     const saved = await getResume(key);
+    if (itemRef.current !== item) return; // another video was picked meanwhile
     savedRef.current = saved;
-    if (saved) {
+    if (saved && !changedRef.current) {
       const r = clampRate(saved.playbackRate || 1);
       el.playbackRate = r;
       el.defaultPlaybackRate = r;
@@ -340,15 +406,25 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       setTime(pos);
       if (startAt === undefined) setToast({ at: pos });
     }
+    if (changedRef.current) {
+      // same speed as the video before
+      el.defaultPlaybackRate = rateRef.current;
+      el.playbackRate = rateRef.current;
+    }
     prevTimeRef.current = pos;
     readyRef.current = true;
-    el.play().catch(() => undefined);
+    if (playlist) rememberPlayAll(playlist.title, item.name);
+    if (!part.paused) el.play().catch(() => undefined);
   };
 
   const onTimeUpdate = () => {
     const el = mediaRef.current!;
+    if (!readyRef.current && playlist) return; // the video before, still on screen while the next one loads
     setTime(el.currentTime);
     checkQuiz(el);
+    const next = playlist?.items[part.index + 1];
+    if (next && !nextFileRef.current && el.currentTime > el.duration / 2)
+      nextFileRef.current = { item: next, file: next.getFile().catch(() => null) };
     const idx = chapterIndexAt(chaptersRef.current, el.currentTime);
     if (idx !== lastIdxRef.current) {
       const first = lastIdxRef.current === -1;
@@ -390,7 +466,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       return;
     }
     el.pause();
-    setPrompt({ items, pos: 0, reason });
+    promptRef.current = { items, pos: 0, reason };
+    setPrompt(promptRef.current);
   }
 
   const onMediaError = () => {
@@ -404,6 +481,69 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     );
   };
 
+  // ---------- play all: changing video ----------
+  const changedRef = useRef(false);
+  const rateRef = useRef(1);
+  rateRef.current = rate;
+  const goPart = useCallback(
+    (index: number, at: number, keepPaused = false) => {
+      const next = playlist?.items[index];
+      if (!next || next === itemRef.current) return;
+      const el = mediaRef.current;
+      const paused = keepPaused && !!el?.paused && !el.ended;
+      if (el && !el.paused) {
+        userPauseAtRef.current = Date.now(); // not the system pausing a hidden app: no hand-over to the audio
+        el.pause();
+      }
+      save();
+      // from here until the new file is ready nothing is saved: the element still shows the old one
+      keyRef.current = null;
+      readyRef.current = false;
+      changedRef.current = true;
+      if (next.kind !== itemRef.current.kind) bgActiveRef.current = false;
+      setPart({ index, startAt: at, paused });
+      setTime(at);
+      setDuration(0);
+      setChapters([]);
+      setChapterSource('none');
+      setCues([]);
+      setCaptionsUrl(undefined);
+      setVideoCaption('');
+      setQuiz(null);
+      quizRef.current = null;
+      quizProgressRef.current = new Map();
+      askAtRef.current = new Map();
+      promptRef.current = null;
+      setPrompt(null);
+      setMissed([]);
+      setQuizMenu(false);
+      setToast(null);
+      setError(playabilityProblem(next.name));
+      lastIdxRef.current = -1;
+    },
+    [playlist, save],
+  );
+  /** A second of the whole timeline (play all), or of the file. */
+  const seekBar = useCallback(
+    (t: number) => {
+      const tl = timelineRef.current;
+      if (!tl) return seekTo(t);
+      const to = locate(tl, t);
+      if (to.index === partIndexRef.current) seekTo(to.t);
+      else goPart(to.index, to.t, true);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goPart],
+  );
+  /** The end of a video: go on with the next one, once its last questions are answered. */
+  const onMediaEnded = () => {
+    setPlaying(false);
+    save();
+    if (!playlist || promptRef.current) return;
+    if (part.index + 1 < playlist.items.length) goPart(part.index + 1, 0);
+    else rememberPlayAll(playlist.title, null);
+  };
+
   // ---------- actions ----------
   const seekTo = useCallback((t: number) => {
     const el = mediaRef.current;
@@ -412,7 +552,15 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     el.currentTime = Math.min(Math.max(0, t), Math.max(0, d - 0.05));
     setTime(el.currentTime);
   }, []);
-  const skip = useCallback((delta: number) => seekTo((mediaRef.current?.currentTime ?? 0) + delta), [seekTo]);
+  const skip = useCallback(
+    (delta: number) => {
+      const at = (mediaRef.current?.currentTime ?? 0) + delta;
+      const tl = timelineRef.current;
+      if (tl) seekBar(tl.starts[partIndexRef.current] + at);
+      else seekTo(at);
+    },
+    [seekTo, seekBar],
+  );
   const togglePlay = useCallback(() => {
     const el = mediaRef.current;
     if (!el) return;
@@ -425,23 +573,31 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   const prevChapter = useCallback(() => {
     const el = mediaRef.current;
     if (!el) return;
+    const tl = timelineRef.current;
+    const i = partIndexRef.current;
+    if (tl && i > 0 && el.currentTime <= PREV_RESTART_THRESHOLD) {
+      const to = locateChapter(tl, tl.firstChapter[i] - 1); // the last chapter of the video before
+      return goPart(to.index, to.t);
+    }
     if (!chaptersRef.current.length) return seekTo(0);
     seekTo(prevChapterTime(chaptersRef.current, el.currentTime));
-  }, [seekTo]);
+  }, [seekTo, goPart]);
   const nextChapter = useCallback(() => {
     const el = mediaRef.current;
     if (!el) return;
     const t = nextChapterTime(chaptersRef.current, el.currentTime);
     if (t !== null) seekTo(t);
-  }, [seekTo]);
+    else goPart(partIndexRef.current + 1, 0);
+  }, [seekTo, goPart]);
   const playChapter = useCallback(
     (i: number) => {
-      const c = chaptersRef.current[i];
-      if (!c) return;
-      seekTo(c.start);
+      const tl = timelineRef.current;
+      const to = tl ? locateChapter(tl, i) : { index: partIndexRef.current, t: chaptersRef.current[i]?.start ?? 0 };
+      if (to.index !== partIndexRef.current) return goPart(to.index, to.t);
+      seekTo(to.t);
       void mediaRef.current?.play().catch(() => undefined);
     },
-    [seekTo],
+    [seekTo, goPart],
   );
   const setSpeed = useCallback(
     (r: number) => {
@@ -739,10 +895,10 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title,
       artist: chapter?.title ?? '',
-      album: item.folder || 'Chapter Player',
+      album: playlist?.title || item.folder || 'Chapter Player',
       artwork,
     });
-  }, [title, chapter?.title, item.folder, artwork]);
+  }, [title, chapter?.title, item.folder, playlist, artwork]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
@@ -761,21 +917,24 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     });
     set('seekbackward', (d) => skip(-(d.seekOffset || 10)));
     set('seekforward', (d) => skip(d.seekOffset || 30));
-    set('seekto', (d) => d.seekTime !== undefined && seekTo(d.seekTime));
+    set('seekto', (d) => d.seekTime !== undefined && seekBar(d.seekTime));
     set('previoustrack', prevChapter);
     set('nexttrack', nextChapter);
     return () => {
       for (const a of ['play', 'pause', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'] as MediaSessionAction[]) set(a, null);
     };
-  }, [skip, seekTo, prevChapter, nextChapter]);
+  }, [skip, seekBar, prevChapter, nextChapter]);
 
   const syncPosition = useCallback(() => {
     const el = mediaRef.current;
     if (!el || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
     const d = el.duration;
     if (!Number.isFinite(d) || d <= 0) return;
+    const tl = timelineRef.current;
+    const total = Math.max(tl?.total ?? 0, d);
+    const at = (tl?.starts[partIndexRef.current] ?? 0) + el.currentTime;
     try {
-      navigator.mediaSession.setPositionState({ duration: d, playbackRate: el.playbackRate || 1, position: Math.min(el.currentTime, d) });
+      navigator.mediaSession.setPositionState({ duration: total, playbackRate: el.playbackRate || 1, position: Math.min(at, total) });
     } catch {
       /* ignore */
     }
@@ -1059,7 +1218,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
   }, [toast]);
 
   const toastChapter = toast && chapters.length ? chapters[chapterIndexAt(chapters, toast.at)] : undefined;
-  const shownTime = scrub ?? time;
+  const shownTime = scrub ?? offset + time;
   const hue = hashHue(title);
   const hidden = isVideo && !controlsVisible;
   hiddenRef.current = hidden;
@@ -1095,7 +1254,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
         <div className="player-title">
           <h1 title={item.name}>{title}</h1>
           <span className="muted small">
-            {chapters.length ? `Capítulo ${chapterIdx + 1} de ${chapters.length}` : chapterSource === 'none' && url ? 'Sin capítulos' : ''}
+            {playlist ? `Vídeo ${part.index + 1} de ${playlist.items.length} · ` : ''}
+            {chapters.length ? `Capítulo ${chapterIdx + 1} de ${chapters.length}` : chapterSource === 'none' && url && duration > 0 ? 'Sin capítulos' : ''}
             {chapter ? ` · ${chapter.title}` : ''}
           </span>
         </div>
@@ -1116,7 +1276,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                   className="btn primary"
                   onClick={() => {
                     setQuizMenu(false);
-                    onStudy?.(quiz.quiz, quiz.warnings);
+                    onStudy?.(quiz.quiz, quiz.warnings, item);
                   }}
                 >
                   Estudiar ({quiz.quiz.items.length} preguntas)
@@ -1182,8 +1342,8 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             style={zoom.s > 1 ? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` } : undefined}
             playsInline
             preload="metadata"
-            onLoadedMetadata={onLoadedMetadata}
-            onTimeUpdate={onTimeUpdate}
+            onLoadedMetadata={(e) => void onLoadedMetadata(e.currentTarget)}
+            onTimeUpdate={() => bgActiveRef.current || onTimeUpdate()}
             onPlay={() => setPlaying(true)}
             onPause={() => {
               if (handingOffRef.current) return void save();
@@ -1191,10 +1351,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               setPlaying(false);
               save();
             }}
-            onEnded={() => {
-              setPlaying(false);
-              save();
-            }}
+            onEnded={() => bgActiveRef.current || onMediaEnded()}
             onSeeked={() => {
               if (skipSeekSaveRef.current) skipSeekSaveRef.current = false;
               else save();
@@ -1208,7 +1365,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               setVolume(e.currentTarget.volume);
               setMuted(e.currentTarget.muted);
             }}
-            onDurationChange={(e) => setDuration(e.currentTarget.duration)}
+            onDurationChange={(e) => readyRef.current && setDuration(e.currentTarget.duration)}
             onError={onMediaError}
           >
             {captionsUrl && <track ref={trackElRef} kind="captions" src={captionsUrl} srcLang="und" label="Subtítulos" />}
@@ -1220,6 +1377,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             src={url}
             preload="auto"
             hidden
+            onLoadedMetadata={(e) => bgActiveRef.current && void onLoadedMetadata(e.currentTarget as unknown as MediaEl)}
             onTimeUpdate={() => bgActiveRef.current && onTimeUpdate()}
             onPlay={() => bgActiveRef.current && setPlaying(true)}
             onPause={() => {
@@ -1228,9 +1386,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               save();
             }}
             onEnded={() => {
-              if (!bgActiveRef.current) return;
-              setPlaying(false);
-              save();
+              if (bgActiveRef.current) onMediaEnded();
             }}
             onSeeked={() => {
               if (!bgActiveRef.current) return;
@@ -1249,17 +1405,14 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               ref={mediaRef as unknown as React.RefObject<HTMLAudioElement>}
               src={url}
               preload="metadata"
-              onLoadedMetadata={onLoadedMetadata}
+              onLoadedMetadata={(e) => void onLoadedMetadata(e.currentTarget as unknown as MediaEl)}
               onTimeUpdate={onTimeUpdate}
               onPlay={() => setPlaying(true)}
               onPause={() => {
                 setPlaying(false);
                 save();
               }}
-              onEnded={() => {
-                setPlaying(false);
-                save();
-              }}
+              onEnded={onMediaEnded}
               onSeeked={() => {
                 if (skipSeekSaveRef.current) skipSeekSaveRef.current = false;
                 else save();
@@ -1273,7 +1426,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                 setVolume(e.currentTarget.volume);
                 setMuted(e.currentTarget.muted);
               }}
-              onDurationChange={(e) => setDuration(e.currentTarget.duration)}
+              onDurationChange={(e) => readyRef.current && setDuration(e.currentTarget.duration)}
               onError={onMediaError}
             />
             <div className="cover-wrap">
@@ -1282,7 +1435,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
                 style={{ background: `linear-gradient(135deg, hsl(${hue} 45% 24%), hsl(${(hue + 40) % 360} 50% 10%))` }}
               >
                 <div className="cover-title">{title}</div>
-                <div className="cover-chapter">{chapter?.title ?? (chapterSource === 'none' && url ? 'Sin capítulos' : '')}</div>
+                <div className="cover-chapter">{chapter?.title ?? (chapterSource === 'none' && url && duration > 0 ? 'Sin capítulos' : '')}</div>
               </div>
               {cues.length > 0 && captionsOn && (
                 <p className="transcript" aria-live="polite">
@@ -1332,13 +1485,13 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
       {!pipNote && toast && (
         <div className="toast" role="status">
           <span>
-            Seguimos en {formatTime(toast.at)}
+            Seguimos en {formatTime(offset + toast.at)}
             {toastChapter ? ` — ${toastChapter.title}` : ''}
           </span>
           <button
             className="btn"
             onClick={() => {
-              seekTo(0);
+              seekBar(0);
               setToast(null);
             }}
           >
@@ -1387,6 +1540,9 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
           }}
           onDone={() => {
             setPrompt(null);
+            promptRef.current = null;
+            // the last questions of a video came at its very end: go on with the next one
+            if (mediaRef.current?.ended) return onMediaEnded();
             void mediaRef.current?.play().catch(() => undefined);
           }}
         />
@@ -1394,7 +1550,14 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
 
       <div className="controls" ref={controlsRef} onPointerDown={poke}>
         <div className="seek-row">
-          <SeekBar current={time} duration={duration} chapters={chapters} onSeek={seekTo} onScrub={setScrub} />
+          <SeekBar
+            current={offset + time}
+            duration={barDuration}
+            chapters={barChapters}
+            sections={timeline?.starts}
+            onSeek={seekBar}
+            onScrub={setScrub}
+          />
         </div>
         <div className="button-row">
           <div className="group">
@@ -1419,12 +1582,12 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
             onClick={() => setShowRemaining((s) => !s)}
             aria-label={showRemaining ? 'Mostrando el tiempo restante; mostrar el transcurrido' : 'Mostrando el tiempo transcurrido; mostrar el restante'}
           >
-            {showRemaining ? `−${formatTime(Math.max(0, duration - shownTime))}` : formatTime(shownTime)}
-            <span className="muted"> / {formatTime(duration)}</span>
+            {showRemaining ? `−${formatTime(Math.max(0, barDuration - shownTime))}` : formatTime(shownTime)}
+            <span className="muted"> / {formatTime(barDuration)}</span>
           </button>
           {chapters.length > 0 && (
             <span className="chapter-count muted small">
-              Cap. {chapterIdx + 1}/{chapters.length}
+              {playlist ? `Vídeo ${part.index + 1}/${playlist.items.length} · ` : ''}Cap. {chapterIdx + 1}/{chapters.length}
             </span>
           )}
           <div className="spacer" />
@@ -1551,15 +1714,16 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
               localStorage.setItem('readSplitH', String(split.h));
             }}
           />
-          <ReadAlong getPdf={item.getPdf} docKey={item.id} chapterTitles={chapterTitles} chapterIdx={chapterIdx} onClose={toggleReading} />
+          <ReadAlong key={item.id} getPdf={item.getPdf} docKey={item.id} chapterTitles={chapterTitles} chapterIdx={chapterIdx} onClose={toggleReading} />
         </div>
       )}
 
       <ChaptersPanel
         open={panel}
-        chapters={chapters}
-        current={chapterIdx}
-        sourceLabel={SOURCE_LABEL[chapterSource]}
+        chapters={barChapters}
+        current={barIdx}
+        sourceLabel={playlist ? `${playlist.items.length} vídeos` : SOURCE_LABEL[chapterSource]}
+        sections={timeline && playlist ? timeline.firstChapter.map((first, i) => ({ first, title: displayTitle(playlist.items[i].name) })) : undefined}
         onPick={(i) => {
           playChapter(i);
           if (window.matchMedia('(max-width: 700px)').matches) setPanel(false);

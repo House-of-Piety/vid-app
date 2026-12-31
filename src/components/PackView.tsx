@@ -4,6 +4,8 @@
  * app and Online packs, so the three look the same.
  */
 import { useState, type ReactNode } from 'react';
+import type { MediaItem } from '../lib/media';
+import { playAllItems, playAllStart, type Playlist } from '../lib/playlist';
 import { Icon, type IconName } from './Icons';
 
 export type FileType = 'video' | 'audio' | 'pdf' | 'quiz' | 'practice' | 'source';
@@ -119,6 +121,25 @@ export function PackView({ title, sub, icon = 'folder', rows: allRows, actions, 
         ))}
       </ul>
     </details>
+  );
+}
+
+/** «Reproducir todo»: a pack's videos as one long one, from the last video played. Only for packs with several. */
+export function PlayAllButton({ title, media, disabled, onPlay }: { title: string; media: MediaItem[]; disabled?: boolean; onPlay: (p: Playlist, from: MediaItem) => void }) {
+  const items = playAllItems(media);
+  if (items.length < 2) return null;
+  return (
+    <button
+      className="btn small-btn zip-btn"
+      disabled={disabled}
+      onClick={() => {
+        const p = { title, items };
+        onPlay(p, playAllStart(p));
+      }}
+      title={`Reproduce los ${items.length} seguidos, como si fueran capítulos de un solo vídeo`}
+    >
+      <Icon name="play" size={16} /> Reproducir todo
+    </button>
   );
 }
 

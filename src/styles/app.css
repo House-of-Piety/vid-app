@@ -502,6 +502,13 @@ kbd {
   background: rgba(255, 255, 255, 0.75);
   border-radius: 1px;
 }
+.seek-tick.section {
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #fff;
+}
 .seek-thumb {
   position: absolute;
   top: 50%;
@@ -673,6 +680,16 @@ kbd {
 .chapters-panel li[aria-current='true'] button {
   background: var(--accent-dim);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+.ch-section {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px 6px;
+  background: var(--bg-2);
+  color: var(--accent-2);
+  font-weight: 600;
+  font-size: 13px;
 }
 .ch-num {
   width: 2.2em;

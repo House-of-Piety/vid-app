@@ -6,13 +6,15 @@ interface Props {
   current: number;
   duration: number;
   chapters: Chapter[];
+  /** Play all: where each video starts (taller ticks). */
+  sections?: number[];
   onSeek: (t: number) => void;
   /** Called continuously while dragging (for a live preview). */
   onScrub?: (t: number | null) => void;
 }
 
 /** Seek bar with chapter tick marks and a hover/drag tooltip (time + chapter title). */
-export function SeekBar({ current, duration, chapters, onSeek, onScrub }: Props) {
+export function SeekBar({ current, duration, chapters, sections, onSeek, onScrub }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ t: number; x: number } | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
@@ -85,6 +87,7 @@ export function SeekBar({ current, duration, chapters, onSeek, onScrub }: Props)
         <div className="seek-fill" style={{ width: `${pct}%` }} />
         {dur > 0 &&
           chapters.slice(1).map((c, i) => <span key={i} className="seek-tick" style={{ left: `${(c.start / dur) * 100}%` }} />)}
+        {dur > 0 && sections?.slice(1).map((s, i) => <span key={`s${i}`} className="seek-tick section" style={{ left: `${(s / dur) * 100}%` }} />)}
         <div className="seek-thumb" style={{ left: `${pct}%` }} />
       </div>
       {tip && (

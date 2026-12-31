@@ -26,15 +26,18 @@ import { formatTime } from '../lib/chapterNav';
 import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
 import { CancelButton, OnlinePacks, QueuedButton, matchesQuery } from './OnlinePacks';
-import { PackView, passesFilter, sidecarList, type FileType, type PackRow, type TypeFilter } from './PackView';
+import { PackView, PlayAllButton, passesFilter, sidecarList, type FileType, type PackRow, type TypeFilter } from './PackView';
 import { loadPackTimes } from '../lib/packTime';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
 import { parseQuiz } from '../lib/quiz/parse';
+import type { Playlist } from '../lib/playlist';
 import type { Quiz } from '../lib/quiz/types';
 
 interface Props {
   visible: boolean;
   onOpen: (item: MediaItem) => void;
+  /** Play a pack's videos one after another, starting with `from`. */
+  onPlayAll: (playlist: Playlist, from: MediaItem) => void;
   /** Open a PDF or practice page on its own. */
   onOpenDoc: (doc: NamedFile) => void;
   onHelp: () => void;
@@ -120,7 +123,7 @@ function docRow(d: NamedFile, onOpenDoc: (d: NamedFile) => void, actions?: PackR
   };
 }
 
-export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled, tab }: Props) {
+export function Home({ visible, onOpen, onPlayAll, onOpenDoc, onHelp, onVRSettings, onStudy, dropped, onDroppedHandled, tab }: Props) {
   const [library, setLibrary] = useState<MediaItem[]>([]);
   const [libraryDocs, setLibraryDocs] = useState<NamedFile[]>([]);
   const [picked, setPicked] = useState<MediaItem[]>([]);
@@ -770,6 +773,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                 progress={keepJob.running ? keepJob.running.p : null}
                 actions={
                   <>
+                    <PlayAllButton title={pack.title} media={pack.media} onPlay={onPlayAll} />
                     {!keptAll &&
                       (keepJob.queuedAt ? (
                         <QueuedButton n={keepJob.queuedAt} onCancel={() => cancelJob(`keep:${pack.key}`)} />
@@ -883,6 +887,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
         keepPack={keepPack}
         kept={imported}
         onOpen={onOpen}
+        onPlayAll={onPlayAll}
         onOpenDoc={onOpenDoc}
         onStudy={onStudy}
         onQuizzesChanged={async () => setQuizzes(await listCachedQuizzes())}
@@ -956,6 +961,7 @@ export function Home({ visible, onOpen, onOpenDoc, onHelp, onVRSettings, onStudy
                 open={(tab === 'search' && query.trim() !== '') || (tab === 'home' && filter !== 'all')}
                 actions={
                   <>
+                    <PlayAllButton title={pack.title} media={asPack.media} onPlay={onPlayAll} />
                     {media.length > 0 && zipBtn(asPack)}
                     <button
                       className="icon-btn"
