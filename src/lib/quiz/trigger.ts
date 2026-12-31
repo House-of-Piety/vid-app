@@ -9,6 +9,15 @@ export const RECENT_MS = 12 * 3600_000;
 
 export const isPlayStep = (prev: number, cur: number) => cur > prev && cur - prev < MAX_PLAY_STEP;
 
+/**
+ * The items asked during playback in Checkpoints mode: the ones the file marks with a `checkpoint`; the rest are for
+ * Study and End of chapter. A file that marks none falls back to all of them (asked after their `source`).
+ */
+export function checkpointItems(items: QuizItem[]): QuizItem[] {
+  const marked = items.filter((it) => it.checkpoint !== undefined);
+  return marked.length ? marked : items;
+}
+
 /** Items whose ask time lies in (prev, cur]. `at` gives an item's ask time (default: its checkpoint). */
 export function crossedCheckpoints(prev: number, cur: number, items: QuizItem[], at: (it: QuizItem) => number = checkpointOf): QuizItem[] {
   if (!isPlayStep(prev, cur)) return [];

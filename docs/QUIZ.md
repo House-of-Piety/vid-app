@@ -37,7 +37,7 @@ Materiales - Tema 1.quiz.json
 | `defaults` | `{ playback: "off"\|"end"\|"checkpoints", mustAnswer: bool }` — the starting toggle values; User can change them per file |
 | `items[]` | see below |
 
-Every item has: `id` (stable string, e.g. `c2-mc-1`), `type`, `chapter` (index), `source: { start, end }` = seconds of the narration that teaches it (from `.captions.vtt`, used for "Rewind to explanation"), optional `checkpoint` = second at which it is asked in Checkpoints mode (default `source.end`), optional `tags`.
+Every item has: `id` (stable string, e.g. `c2-mc-1`), `type`, `chapter` (index), `source: { start, end }` = seconds of the narration that teaches it (from `.captions.vtt`, used for "Rewind to explanation"), optional `checkpoint` = second at which it is asked in Checkpoints mode (only items with a `checkpoint` are asked then; a file where no item has one asks them all at `source.end`), optional `tags`.
 
 Times are plain seconds (numbers) — quizmake converts from VTT.
 

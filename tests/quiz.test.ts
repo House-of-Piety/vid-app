@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QuizError, chapterEnds, chapterGivesAway, checkpointOf, parseQuiz } from '../src/lib/quiz/parse';
 import { DAY, isDue, newProgress, nextBox, review } from '../src/lib/quiz/srs';
 import { buildRound, choiceOrder, shuffle, weightedSample } from '../src/lib/quiz/session';
-import { crossedChapterEnd, crossedCheckpoints, isPlayStep } from '../src/lib/quiz/trigger';
+import { checkpointItems, crossedChapterEnd, crossedCheckpoints, isPlayStep } from '../src/lib/quiz/trigger';
 import type { ItemProgress, QuizItem } from '../src/lib/quiz/types';
 
 const sample = {
@@ -163,6 +163,13 @@ describe('playback triggers', () => {
     expect(crossedCheckpoints(40.8, 41.1, quiz.items).map((i) => i.id)).toEqual(['c1-mc-1']);
     expect(crossedCheckpoints(41, 41.3, quiz.items)).toEqual([]);
     expect(crossedCheckpoints(0, 60, quiz.items)).toEqual([]);
+  });
+  it('asks only the items marked with a checkpoint, or all of them when none is marked', () => {
+    const [a, b] = quiz.items;
+    const marked = { ...a, checkpoint: 30 };
+    const plain = { ...b, checkpoint: undefined };
+    expect(checkpointItems([marked, plain])).toEqual([marked]);
+    expect(checkpointItems([{ ...a, checkpoint: undefined }, plain])).toHaveLength(2);
   });
   it('finds crossed chapter ends, including the last one', () => {
     expect(crossedChapterEnd(119.8, 120.1, quiz.chapters, 300)).toBe(1);

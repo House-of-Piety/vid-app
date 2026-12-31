@@ -15,7 +15,7 @@ import { ReadAlong } from './ReadAlong';
 import { VRHost } from './VRHost';
 import { QuizOverlay, type QuizPrompt } from './QuizOverlay';
 import { cacheQuiz, getSettings, loadProgress, saveSettings } from '../lib/quiz/store';
-import { askTimes, crossedChapterEnd, crossedCheckpoints, RECENT_MS } from '../lib/quiz/trigger';
+import { askTimes, checkpointItems, crossedChapterEnd, crossedCheckpoints, RECENT_MS } from '../lib/quiz/trigger';
 import { loadQuizTiming, onSettingsChange } from '../lib/settings';
 import { progressKey } from '../lib/quiz/srs';
 import type { ItemProgress, PlaybackMode, Quiz, QuizItem, QuizSettings } from '../lib/quiz/types';
@@ -373,7 +373,7 @@ export function Player({ item, startAt, onClose, onStudy }: Props) {
     };
     let items: QuizItem[] = [];
     let reason: QuizPrompt['reason'] = 'checkpoint';
-    if (mode === 'checkpoints') items = crossedCheckpoints(prev, cur, q.items, (it) => askAtRef.current.get(it.id) ?? Infinity).filter(fresh);
+    if (mode === 'checkpoints') items = crossedCheckpoints(prev, cur, checkpointItems(q.items), (it) => askAtRef.current.get(it.id) ?? Infinity).filter(fresh);
     else {
       const ch = crossedChapterEnd(prev, cur, q.chapters, el.duration);
       if (ch !== null) {
