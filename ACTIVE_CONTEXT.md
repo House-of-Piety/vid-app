@@ -104,7 +104,7 @@ User: "I want to explore the possibilities of turning this into an iOS app so I 
 - An app has its own storage: packs must be saved again, and progress doesn't come across unless an export / import is built first.
 - Later on 2027-01-01 User confirmed PiP works in a Safari tab, and that they already have Sideloadly and a free Apple ID for the Cardboard app. So the free-account route needs nothing new on the PC: an unsigned IPA built by GitHub Actions (as in the Cardboard repo's `ios.yml`) and installed with Sideloadly. Limits: 7 days per signing (Sideloadly can renew by itself near the iPhone), 3 sideloaded apps, Cardboard being one. Not confirmed: kept packs surviving every renewal.
 - Safari tab meanwhile: its storage is separate from the Home Screen app's (packs, progress and token again), and Safari may delete a site's data after 7 days of Safari use without a tap on the site (<https://webkit.org/tracking-prevention/>); Home Screen apps are exempt.
-- Suggested order: the shell first, then the native player. Waiting for User: simple app, full app, or stay with Safari until the final.
+- Suggested order: the shell first, then the native player. Decided (User, 2027-01-01): "I'll stick with safari for now and the app for now". Nothing to build until User brings it up again.
 
 ## Half-done
 
