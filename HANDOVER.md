@@ -2,6 +2,10 @@
 
 ## Last session
 
+2026-12-31 → 2027-01-01 — From User's new PC, for the Materials final. **Packs**: 22 videos in two packs («Materiales 1 - Los materiales», «Materiales 2 - Los cálculos»), published on Remote and checked. **App**: «Reproducir todo» (a pack's videos on one timeline), checkpoint questions only where the file marks them, and User's five requests of 2027-01-01: big −5 s / pause / +5 s buttons on touch screens, menus that close when the video is tapped, questions during playback off by default, sort in En línea, and a «Guardados» filter there. Unit tests and a real-Chrome test on a GitHub runner pass; not yet tried on an iPhone.
+
+Earlier:
+
 2026-12-24 — Handover before User moves to **another PC**; no app code changed. Steps for the new PC: [README.md](README.md#setting-up-a-new-pc). It closes two sessions:
 
 - **App session (2026-12-11 → 12-12)**: Shorts now picks up packs kept after it was first opened (a friend's packs didn't show); the pack zip button says «Guardar como zip» in Guardado, En este dispositivo and En línea, and on phones a pack's buttons sit on their own row; **save queue** (`lib/jobs.ts`): tap several packs and they are saved one after another, «En cola ✕» takes one out. Later sessions built on it (cancel a running download, «Guardar» per file).
@@ -37,6 +41,12 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
+- 2027-01-01 — Centre buttons (−5 s, play / pause, +5 s) over the video on touch screens; speed and test menus close on a press outside them (`Player.tsx`, `app.css`).
+- 2027-01-01 — Questions during playback off by default, with a setting for all files (`lib/settings.ts` `quizPlayback`, `quiz/store.ts` `getSettings`, `Settings.tsx`).
+- 2027-01-01 — En línea: sort (A–Z, recently added, time spent) and «Guardados» filter (`lib/packSort.ts`, `loadPackDates` in `lib/remote.ts`, `tests/packSort.test.ts`).
+- 2026-12-31 — Remote: two Materiales packs, 22 videos (`03cc365`, `1c2ba33`).
+- 2026-12-31 — «Reproducir todo» (`ca9a7eb`; `lib/playlist.ts`, `tests/playlist.test.ts`).
+- 2026-12-31 — Checkpoint questions: only the marked ones, after the explanation (`7f7a959`).
 - 2026-12-24 — `scripts/pre-push`: copy of the local privacy hook, so a new clone can install it; new-PC steps in README.
 - 2026-12-12 — Save queue for Guardar en la app / Guardar como zip / online downloads (`7c5ee83`; `lib/jobs.ts`, `tests/jobs.test.ts`).
 - 2026-12-12 — Zip button reads «Guardar como zip», also on online packs; pack buttons on their own row on phones (`8966c6d`, `a5e3c21`).
@@ -83,16 +93,18 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending tasks
 
-- [ ] New PC: follow README «Setting up a new PC» (hook, no-reply e-mail, both push URLs) **before the first push**.
+- [x] Centre buttons, closing menus, questions off by default, online sort and «Guardados» filter (2027-01-01).
+- [x] «Reproducir todo»; Materiales packs made and published (2026-12-31).
+- [ ] iPhone: reload the app and try the changes of 2027-01-01 (User).
+- [ ] Exam plan: User to say the exam date and hours per day; then an order for the 22 videos and the practice exams.
+- [ ] Try picture in picture in a Safari tab (not the Home Screen app) for a few days, then decide about an iOS app (User).
+- [ ] Listen to the 21 new Materiales videos; note mispronounced terms with video and time (User).
+- [ ] New PC: finish README «Setting up a new PC» (pre-push hook, no-reply e-mail, both push URLs). Pushes so far were made by URL after checking the diff by hand.
 - [ ] Before leaving the old PC: copy the `tts-studio` folder if packs will be made on the new one. It has no GitHub copy (User's rule: local only) (User).
-- [ ] AI tutor: User to say which PC it will run on (graphics card and its memory, RAM) and who writes the lessons (Claude recommended, or local AI only).
 - [ ] iPhone: update the movement packs, open an author in an HTML guide and confirm photo, text and objects show (User).
 - [ ] iPhone: reopen the app, update the kept movement packs («Actualizar (n)»), try picture questions, per-file «Guardar» and the new PDFs (User).
 - [ ] Materials exam / exam archive: decide whether to build the photo practice now (with Historia photos) or wait for the exam photos (User); design in ACTIVE_CONTEXT.
 - [ ] Optional: install Ollama + a small Qwen vision model on the ProDesk (needs User's OK; CPU-only, ~1–2 min per photo) — only if User wants automatic feedback later.
-- [x] Picture questions, per-file «Guardar», kept-only updates; deployed (2026-12-16).
-- [x] Movement packs with HTML/PDF guides, picture tests, editorial PDFs (2026-12-15/16).
-- [x] Cancel download, «Añadir zip», «Ver esta parte» fix (2026-12-15).
 - [ ] Try Ajustes on the iPhone: leave packs out of Shorts, priorities, and whether checkpoint questions now come after the explanation (default 20 s + end of sentence); adjust the delay if not (User).
 - [ ] Update User's installed quizmake skill from `skills/quizmake/` (checkpoints after the explanation).
 - [ ] Remake the quizzes of the existing packs with the new quizmake (many more items, select-all) and push them to Remote; update User's installed quizmake / study skills from `skills/` (User).
@@ -103,7 +115,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [ ] Try the PDF zoom / bookmarks / highlights / notes on the iPhone, beside the player and on their own (User).
 - [ ] Decide on Tema 2's two corrected facts (keep corrections or match the text).
 - [ ] Update User's installed kokoromake / study skills from `skills/` (claude.ai plugin is older).
-- [ ] Create the fine-grained token for House-of-Piety/Remote (Contents: Read-only) and connect it in the app on PC and iPhone (User). Keep the Sample pack on Remote: `tests/remote.test.ts` uses it (User, 2026-12-10).
+- [x] Token for House-of-Piety/Remote connected on the iPhone (User's screenshot of 2027-01-01 shows the new packs saved). Keep the Sample pack on Remote: `tests/remote.test.ts` uses it (User, 2026-12-10).
 - [ ] Test the quiz on the iPhone: pick MP4 + .vtt + .quiz.json together, checkpoint overlay, Study rounds, Keep in app with a quiz (User).
 - [ ] Quiz phase 3 (calculations + number pad) — later ("the calculations can wait"). Phase 6 (VR answering) skipped by User.
 - [ ] Update the installed `study` skill/plugin from `skills/study/SKILL.md` (it now writes `<name>.zip`).
@@ -116,6 +128,9 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Needs testing
 
+- [ ] iPhone: centre buttons upright and sideways (not covering the subtitles or the controls); a tap on the video closes the speed / test menu and nothing else.
+- [ ] iPhone: En línea → «Añadidos recientemente» with the real token; «Guardados».
+- [ ] iPhone: «Reproducir todo» with the screen locked, and from a pack that isn't saved.
 - [ ] iPhone: picture questions (size, tap to enlarge and close, in landscape playback overlay); a 7 MB quiz file caching and opening quickly.
 - [ ] iPhone: «Guardar» on one file, then «Actualizar (n)» after a change; «Cancelar» during a download; «Añadir zip».
 - [ ] Remote: the new catalogue / script PDFs open in the app's PDF viewer (text mode too).
@@ -137,7 +152,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending decisions
 
-- AI tutor: build it or not, on which PC, and who writes the lessons — see ACTIVE_CONTEXT.
+- iOS app for better PiP: stay with a Safari tab, a native shell, or a shell with a native player; needs the paid Apple Developer Program for a sensible install. Findings in ACTIVE_CONTEXT.
+- Online packs not yet saved show all their files open, which makes En línea long: keep it, or show them closed?
 - Kindle Paperwhite 2024 for Chapter Player: not feasible (answered 2026-12-10). For a bigger, distraction-free screen: iPad + Guided Access (recommended) or an Android tablet in kiosk mode; e-ink Android (Boox) only for audio + reading.
 - ~~Cloud library for zips~~ built 2026-12-04 as Online packs (download only, no encryption; Releases ruled out: no CORS). Original note (2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
 - Quiz system open questions — [docs/QUIZ.md](docs/QUIZ.md) section 8. Phases 1, 2, 4 built; 3 later, 6 skipped.
@@ -153,6 +169,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - Wake Lock doesn't work in home-screen web apps before iOS 18.4 — the screen may dim in VR on older iOS.
 - Files not kept in app can't be reopened automatically on iPhone (platform limit); the app asks to pick them again.
 - Every `git push` of `main` publishes publicly (auto-deploy); keep personal information out of commits and docs.
+
+- The sort by date asks GitHub once per pack; if that fails (no connection, token refused) the list stays A–Z and says so.
 
 ## Who to contact
 

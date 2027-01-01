@@ -15,10 +15,12 @@ Live: <https://house-of-piety.github.io/vid-app/>
 - Chapters from a sidecar `name.chapters.vtt`, MP4/M4B Nero `chpl`, the QuickTime chapter track, or MP3 ID3 `CHAP` frames (in that order).
 - Resume: position, chapter, speed and volume saved every 5 s and on pause / seek / chapter change / app hide; reopening jumps back 3 s with a "Resumed at …" toast and a Start-over button. Continue list on the home screen.
 - Pinch to zoom the video (like YouTube on a phone): zoom in up to 5×, drag to look around, pinch back to fit; snaps to "fill the screen". Ctrl + wheel on PC.
+- Touch screens: big −5 s / pause / +5 s buttons over the video, double tap for ±10 s.
+- **Reproducir todo**: a pack's separate videos one after another on one timeline, like chapters of one long video.
 - Seek bar with chapter ticks and a time + chapter tooltip, chapters drawer (PC) / bottom sheet (iPhone), speed 0.5×–3× per file, captions.
 - Lock screen / headphone controls (Media Session): play/pause, ±10/30 s, previous/next **chapter**.
 - Library: "Open folder" on PC (remembered between launches), "Open file(s)" everywhere, drag and drop.
-- Bottom tabs: **Inicio** (Guardado en la app / En línea, filter Todo · Vídeos · Audio · Documentos, sort by name, recently added or time spent), **Shorts**, **Buscar** (kept and online packs, file names too), **En este dispositivo** (files opened from the phone or a folder).
+- Bottom tabs: **Inicio** (Guardado en la app / En línea, filter Todo · Vídeos · Audio · Documentos, sort by name, recently added or time spent in both; En línea can show only the packs already saved), **Shorts**, **Buscar** (kept and online packs, file names too), **En este dispositivo** (files opened from the phone or a folder).
 - **Shorts**: 30–60 s clips cut from the captions of kept packs at sentence ends, mixed across packs, a quiz question every 4 clips, an end card after each round of 12 (no endless feed); "Ver desde aquí" opens the full video at that moment.
 - Media rows show durations; packs show Video / Audio totals.
 - "Keep in app": copy a file and its .vtt files into app storage so it reopens with one tap, even offline on iPhone.
@@ -115,7 +117,7 @@ Study zips can live in the private repo [House-of-Piety/Remote](https://github.c
 
 ## Quizzes
 
-A `<name>.quiz.json` next to the media adds flashcards and multiple-choice questions tied to chapters: a Study screen and optional questions during playback. Design and status: [docs/QUIZ.md](docs/QUIZ.md). The files are made by the Claude skills in [skills/quizmake/](skills/quizmake/SKILL.md) and [skills/study/](skills/study/SKILL.md).
+A `<name>.quiz.json` next to the media adds flashcards and multiple-choice questions tied to chapters: a Study screen and, if turned on in Ajustes or the player, questions during playback (off by default). Design and status: [docs/QUIZ.md](docs/QUIZ.md). The files are made by the Claude skills in [skills/quizmake/](skills/quizmake/SKILL.md) and [skills/study/](skills/study/SKILL.md).
 
 ## Testing on iPhone
 

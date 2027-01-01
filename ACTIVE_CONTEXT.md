@@ -1,9 +1,16 @@
-# Active context — 2026-12-24
+# Active context — 2027-01-01
 
-**User is moving to another PC.** Setup steps: [README.md](README.md#setting-up-a-new-pc). Nothing is left uncommitted: Video-control and Remote are pushed; `tts-studio` is committed but local only.
+Work now happens on User's new PC. The focus is the Materials final exam. Its clone has no `node_modules` (installs wait until User can watch), so app changes are tested on a GitHub runner; see CLAUDE.md «Testing without node_modules».
 
 ## What's live
 
+- **2027-01-01 — player and online packs** (User's five requests):
+  - Touch screens: big −5 s / pause / +5 s buttons over the picture, shown with the controls.
+  - The speed and test menus close when the video (or anything outside them) is pressed; that press does nothing else.
+  - Questions during playback are **off by default**; Ajustes → «Preguntas durante la reproducción» turns them on for every file, the player's test button for one.
+  - En línea: same sort menu as Guardado en la app; «Guardados» shows only the packs already in the app.
+- **2026-12-31 — «Reproducir todo»** (`ca9a7eb`) and checkpoint questions limited to the marked ones (`7f7a959`).
+- **Remote, `Materiales/` (2026-12-31, head `1c2ba33`)**: «Materiales 1 - Los materiales» (14 videos, 1 h 25 min) and «Materiales 2 - Los cálculos» (8 videos, 48 min), 1,178 questions. Published files checked (hashes, zips, quizzes, sound level, frames). User has both on the iPhone.
 - **Live now: `81f0de2` (2026-12-16)** — deploy run succeeded, checked in the live bundle: «Práctica» label in the document viewer (was "Practice") and `loading="lazy"` removed from HTML pages when they open. `3c27439`, also live, brought the items below.
   - **Quiz pictures**: items may carry `image` (key of the file's top-level `images` table of `data:image/…;base64` URIs, or a data URI itself) + `imageAlt`; shown above the question in Study and during playback, tap to enlarge (`QuizCard.tsx` `QuizImage`, `parse.ts` `IMAGE_URI`). Format in [docs/QUIZ.md](docs/QUIZ.md).
   - **Chapter title hidden when it names the answer** (`chapterGivesAway`): shows «Capítulo N» instead (Study and playback overlay).
@@ -51,6 +58,9 @@
 
 ## Not verified (to check)
 
+- On a real iPhone: the centre buttons, menus closing on a tap, and the sort by date in En línea with User's real token (the commits request uses the same read permission; tested with simulated GitHub answers).
+- «Reproducir todo» with the screen locked on a real iPhone, and from an online pack that isn't saved.
+- The voices of the 21 new Materiales videos: nobody has listened to them for mispronounced terms.
 - HTML guides of the movement packs on the iPhone (User's screenshots, 2026-12-16: an opened author showed blank space, no photo and no text, while the movement's own picture did show). Likely cause: the author was a `<details>` inside another `<details>`, which iPhone Safari leaves unpainted. Authors are now a button + `div` (`make_html.py`), works in desktop Chrome; User hasn't confirmed on the iPhone. Lazy loading was the first guess and was wrong (the movement pictures were lazy too).
 - Shorts on a real iPhone: does the first clip need "Toca para reproducir", do the following clips then start by themselves (one shared `<video>`), scroll-snap feel, captions size.
 - The new tab bar and Home layout on the iPhone (safe area at the bottom, sort menu wrapping).
@@ -78,19 +88,21 @@
 - GitHub Actions warns that `actions/*@v4/v5` run on Node 20 (deprecated, forced to Node 24). Harmless for now.
 - `npm audit`: moderate issues in a build-time dependency of vite-plugin-pwa (not shipped).
 
-## AI study tutor (idea)
+## AI study tutor
 
-User's brief (latest session; nothing built, no decision to build yet):
+Its own local project since 2026-12-24 (no GitHub copy), kept apart from this repo; its plan and docs live there. Nothing of it is part of Chapter Player.
 
-- Goal: a locally run AI study tutor with an anime character and "a calm, clear, non-distracting voice".
-- Wanted: lesson board (diagrams, graphs, step-by-step equations, highlighted final formula), character panel beside it, narration with captions, timeline with named sections, play / previous / next / replay / speed, "Ask me anything" box with a microphone, pointing at something on the board, a note that the voice is computer-generated. Possibly live voice, pen / highlighter / flag tools, transcript, interactive diagrams.
-- Tone: "Neutral, friendly, concise"; "No pet names, ASMR effects or role-play".
+## iOS app for better picture in picture (idea, 2027-01-01)
 
-Proposal given: lessons prepared in advance as files of timed board steps matched to Kokoro narration, reusing Chapter Player's chapters / captions / speed; interactive diagrams from tested templates; only the questions answered live by a local model that gets the current step and its source text; an original 2D character. First version = one short lesson with typed questions; microphone, pointing and pen later. Recommended: Claude writes the lessons, playback and questions run locally.
+User: "I want to explore the possibilities of turning this into an iOS app so I can run Picture in Picture better." Researched only; nothing built or decided.
 
-Hardware (estimates, not tested): on the ProDesk only slow, short answers; a gaming PC with 8 GB or more of graphics memory makes live voice realistic, 12 GB+ and 32 GB RAM advised. User asked about an HP Omen (unconfirmed reading of "hp oh man"); not known whether that is the new PC. To check there: `nvidia-smi --query-gpu=name,memory.total --format=csv`.
-
-Open: whether it is its own project or part of Chapter Player. Chapter Player's offline / no-backend rule would need an exception for live questions.
+- Why: PiP is refused in Home Screen web apps. WebKit bug 303885 is still open (status NEW, last seen failing on iOS 26.6). It works in a Safari tab.
+- **Web app in a native shell** (WKWebView, e.g. Capacitor): keeps nearly all the code. PiP works when started by a tap, and goes on outside the app; Apple's engineer says there is no documented way to start it automatically for a video inside WKWebView (<https://developer.apple.com/forums/thread/849984>). One developer reports that leaving from fullscreen does start it (<https://developer.apple.com/forums/thread/819235>, seen only in search results).
+- **Shell + native player** (AVPictureInPictureController, `canStartPictureInPictureAutomaticallyFromInline`): PiP can start by itself when leaving the app. Needs a native player screen, kept files moved from OPFS to native storage, and a bridge for chapters, questions, resume and play all. To check on a device: subtitles inside the PiP window (the app's own line is drawn outside the video; the MP4s carry an embedded track).
+- **Full native rewrite**: most work, no extra PiP gain over the option above.
+- Installing on the iPhone: paid Apple Developer Program (about 99 USD / year; price not checked on Apple's site) + TestFlight, where each build lasts 90 days; or a free account, where the app stops after 7 days until reinstalled and which needs a re-signing tool on the PC (against User's safety rule). No Mac needed: GitHub has macOS runners (they use up a private repo's free minutes faster).
+- An app has its own storage: packs must be saved again, and progress doesn't come across unless an export / import is built first.
+- Suggested order: try PiP in a Safari tab first (free, nothing to build); if it is worth it, build the shell, then the native player.
 
 ## Half-done
 
@@ -98,8 +110,10 @@ Open: whether it is its own project or part of Chapter Player. Chapter Player's 
 
 ## Next steps, in order
 
-0. New PC: README setup steps, then `/devstart`.
-0. AI tutor: get the target PC's graphics card, its memory and RAM, and User's choice of who writes the lessons.
+0. User: reload the app on the iPhone («Recargar»), try the changes of 2027-01-01 and report what feels wrong. They are live at `3ee63b4`.
+0. iOS app: User to try PiP in a Safari tab, then decide (see «iOS app» above).
+0. User: exam date and hours per day, to plan an order for the 22 Materiales videos and the practice exams.
+0. New PC: finish the README setup steps (pre-push hook, e-mail, second push URL); until then push to both repos by URL.
 0. User (2026-12-16): close and reopen the app on the iPhone, Online → Actualizar, then «Actualizar (n)» on each kept movement pack; try the picture questions, per-file «Guardar», and the new PDFs. Report what feels wrong.
 0. User: reload the app on the iPhone (update banner → «Recargar»), try Shorts, the new Home (sub-tabs, filters, sort) and the PDF tools, and report what feels wrong.
 0. User will ask about an **exam simulator** next (mentioned 2026-12-11; nothing designed yet). Write it in Castellano from the start.
