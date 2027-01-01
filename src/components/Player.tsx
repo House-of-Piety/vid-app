@@ -91,16 +91,16 @@ function centreCue(c: TextTrackCue) {
   }
 }
 
-/** The round arrow with a 5 inside. */
-function Skip5({ forward }: { forward?: boolean }) {
+/** The round arrow with a 10 inside. */
+function Skip10({ forward }: { forward?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
         transform={forward ? 'matrix(-1 0 0 1 24 0)' : undefined}
         d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"
       />
-      <text x="12" y="16" textAnchor="middle" fontSize="8" fontWeight="700">
-        5
+      <text x="12" y="15.6" textAnchor="middle" fontSize="7" fontWeight="700" letterSpacing="-0.3">
+        10
       </text>
     </svg>
   );
@@ -1491,14 +1491,14 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
         )}
         {isVideo && url && !error && (
           <div className="centre-controls">
-            <button onClick={() => (skip(-5), poke())} aria-label="Atrás 5 segundos">
-              <Skip5 />
+            <button onClick={() => (skip(-10), poke())} aria-label="Atrás 10 segundos">
+              <Skip10 />
             </button>
             <button className="centre-play" onClick={() => (togglePlay(), poke())} aria-label={playing ? 'Pausa' : 'Reproducir'}>
               <Icon name={playing ? 'pause' : 'play'} />
             </button>
-            <button onClick={() => (skip(5), poke())} aria-label="Adelante 5 segundos">
-              <Skip5 forward />
+            <button onClick={() => (skip(10), poke())} aria-label="Adelante 10 segundos">
+              <Skip10 forward />
             </button>
           </div>
         )}

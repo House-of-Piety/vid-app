@@ -184,7 +184,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           </tbody>
         </table>
         <p className="muted small">
-          En el móvil: toca el vídeo para ver los botones grandes de atrás 5 s, pausa y adelante 5 s, y toca dos veces el tercio izquierdo
+          En el móvil: toca el vídeo para ver los botones grandes de atrás 10 s, pausa y adelante 10 s, y toca dos veces el tercio izquierdo
           o derecho de un vídeo para saltar 10 s. Pellizca un vídeo para acercarlo (arrastra con un dedo para moverte, pellizca hacia
           dentro o toca «Ajustar» para volver). En PC: Ctrl + rueda del ratón hace zoom.
         </p>

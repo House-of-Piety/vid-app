@@ -300,7 +300,7 @@ kbd {
   cursor: none;
 }
 
-/* Phone / tablet: big −5 s, play / pause, +5 s over the picture, shown and hidden with the controls. */
+/* Phone / tablet: big −10 s, play / pause, +10 s over the picture, shown and hidden with the controls. */
 .centre-controls {
   display: none;
 }

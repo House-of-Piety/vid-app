@@ -19,7 +19,7 @@ Run on the iPhone after each deploy. Use files from Kokoromake (an `.m4b` with i
 - [ ] Speed button → the speed panel is fully on screen (full width above the controls).
 - [ ] Speed 1.5×, close the file, reopen: speed is still 1.5×.
 - [ ] Open the `.mp4`: video plays inline; double-tap the right third = +10 s, left third = −10 s; no page zoom on double-tap; fullscreen works.
-- [ ] Tap a video: big **−5 s / pause / +5 s** buttons show over the picture with the controls and hide after 3 s. Open the speed or test menu and tap the video: the menu closes, the video keeps playing.
+- [ ] Tap a video: big **−10 s / pause / +10 s** buttons show over the picture with the controls and hide after 3 s. Open the speed or test menu and tap the video: the menu closes, the video keeps playing.
 - [ ] No questions come up in a video unless turned on (Ajustes → «Preguntas durante la reproducción», or the test button in the player).
 - [ ] **En línea**: sort by «Añadidos recientemente» (newest pack first) and «Guardados» (only packs already in the app).
 - [ ] **Read along**: pick the `.mp4` with its `.pdf` → book button in the controls. Upright: the text shows below the video; turned sideways: beside it. Pages are sharp, scroll smoothly with a finger, and stay where you left them while the video plays. "Current chapter" jumps to the playing chapter's heading. Drag the bar between video and text; − / + change the text size. Close and reopen the file: the panel is still on and at the same place. Also with an `.m4b` + `.pdf`. Works in airplane mode after the first visit.
