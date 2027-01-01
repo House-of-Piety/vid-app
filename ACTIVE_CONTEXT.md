@@ -5,7 +5,7 @@ Work now happens on User's new PC. The focus is the Materials final exam. Its cl
 ## What's live
 
 - **2027-01-01 — player and online packs** (User's five requests):
-  - Touch screens: big −5 s / pause / +5 s buttons over the picture, shown with the controls.
+  - Touch screens: big −10 s / pause / +10 s buttons over the picture, shown with the controls.
   - The speed and test menus close when the video (or anything outside them) is pressed; that press does nothing else.
   - Questions during playback are **off by default**; Ajustes → «Preguntas durante la reproducción» turns them on for every file, the player's test button for one.
   - En línea: same sort menu as Guardado en la app; «Guardados» shows only the packs already in the app.
@@ -102,7 +102,9 @@ User: "I want to explore the possibilities of turning this into an iOS app so I 
 - **Full native rewrite**: most work, no extra PiP gain over the option above.
 - Installing on the iPhone: paid Apple Developer Program (about 99 USD / year; price not checked on Apple's site) + TestFlight, where each build lasts 90 days; or a free account, where the app stops after 7 days until reinstalled and which needs a re-signing tool on the PC (against User's safety rule). No Mac needed: GitHub has macOS runners (they use up a private repo's free minutes faster).
 - An app has its own storage: packs must be saved again, and progress doesn't come across unless an export / import is built first.
-- Suggested order: try PiP in a Safari tab first (free, nothing to build); if it is worth it, build the shell, then the native player.
+- Later on 2027-01-01 User confirmed PiP works in a Safari tab, and that they already have Sideloadly and a free Apple ID for the Cardboard app. So the free-account route needs nothing new on the PC: an unsigned IPA built by GitHub Actions (as in the Cardboard repo's `ios.yml`) and installed with Sideloadly. Limits: 7 days per signing (Sideloadly can renew by itself near the iPhone), 3 sideloaded apps, Cardboard being one. Not confirmed: kept packs surviving every renewal.
+- Safari tab meanwhile: its storage is separate from the Home Screen app's (packs, progress and token again), and Safari may delete a site's data after 7 days of Safari use without a tap on the site (<https://webkit.org/tracking-prevention/>); Home Screen apps are exempt.
+- Suggested order: the shell first, then the native player. Waiting for User: simple app, full app, or stay with Safari until the final.
 
 ## Half-done
 

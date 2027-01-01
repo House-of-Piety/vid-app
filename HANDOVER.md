@@ -41,7 +41,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## What changed
 
-- 2027-01-01 — Centre buttons (−5 s, play / pause, +5 s) over the video on touch screens; speed and test menus close on a press outside them (`Player.tsx`, `app.css`).
+- 2027-01-01 — Centre buttons (−10 s, play / pause, +10 s; 5 s in the first version, changed to match Apple's picture in picture) over the video on touch screens; speed and test menus close on a press outside them (`Player.tsx`, `app.css`).
 - 2027-01-01 — Questions during playback off by default, with a setting for all files (`lib/settings.ts` `quizPlayback`, `quiz/store.ts` `getSettings`, `Settings.tsx`).
 - 2027-01-01 — En línea: sort (A–Z, recently added, time spent) and «Guardados» filter (`lib/packSort.ts`, `loadPackDates` in `lib/remote.ts`, `tests/packSort.test.ts`).
 - 2026-12-31 — Remote: two Materiales packs, 22 videos (`03cc365`, `1c2ba33`).
@@ -97,7 +97,8 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 - [x] «Reproducir todo»; Materiales packs made and published (2026-12-31).
 - [ ] iPhone: reload the app and try the changes of 2027-01-01 (User).
 - [ ] Exam plan: User to say the exam date and hours per day; then an order for the 22 videos and the practice exams.
-- [ ] Try picture in picture in a Safari tab (not the Home Screen app) for a few days, then decide about an iOS app (User).
+- [x] Try picture in picture in a Safari tab: works (User, 2027-01-01).
+- [ ] Decide about the iOS app (User): see «Pending decisions».
 - [ ] Listen to the 21 new Materiales videos; note mispronounced terms with video and time (User).
 - [ ] New PC: finish README «Setting up a new PC» (pre-push hook, no-reply e-mail, both push URLs). Pushes so far were made by URL after checking the diff by hand.
 - [ ] Before leaving the old PC: copy the `tts-studio` folder if packs will be made on the new one. It has no GitHub copy (User's rule: local only) (User).
@@ -152,7 +153,7 @@ Earlier, 2026-11-23 — Built Chapter Player from scratch: an offline-first PWA 
 
 ## Pending decisions
 
-- iOS app for better PiP: stay with a Safari tab, a native shell, or a shell with a native player; needs the paid Apple Developer Program for a sensible install. Findings in ACTIVE_CONTEXT.
+- iOS app for better PiP: stay with a Safari tab, a native shell, or a shell with a native player; can be installed with Sideloadly and a free Apple ID, as User already does with Cardboard. Findings in ACTIVE_CONTEXT.
 - Online packs not yet saved show all their files open, which makes En línea long: keep it, or show them closed?
 - Kindle Paperwhite 2024 for Chapter Player: not feasible (answered 2026-12-10). For a bigger, distraction-free screen: iPad + Guided Access (recommended) or an Android tablet in kiosk mode; e-ink Android (Boox) only for audio + reading.
 - ~~Cloud library for zips~~ built 2026-12-04 as Online packs (download only, no encryption; Releases ruled out: no CORS). Original note (2026-12-03): a private GitHub repo (separate from Video-control) reached with a fine-grained token, zips encrypted in the app so only the app can open them. Needs an exception to the "media never uploaded" rule, and a check whether browsers can upload/download GitHub Release assets (> 100 MB) through CORS. Alternative that already works: iCloud Drive / OneDrive + Open file(s).
