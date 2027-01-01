@@ -10,6 +10,12 @@ let flushTimer: ReturnType<typeof setTimeout> | undefined;
 /** The pack a file belongs to (same grouping as Kept in app). */
 export const packOfFolder = (folder: string) => sourceOf(folder).pack || 'Archivos guardados';
 
+/** "2 h 05 min" / "14 min". */
+export const spent = (sec: number) => {
+  const m = Math.round(sec / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+};
+
 export async function loadPackTimes(): Promise<Record<string, number>> {
   cache ??= (await kvGet<Record<string, number>>(KV).catch(() => undefined)) ?? {};
   return { ...cache };

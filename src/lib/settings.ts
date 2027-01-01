@@ -46,6 +46,19 @@ export interface QuizTiming {
   sentenceEnd: boolean;
 }
 
+/** When questions come up while a video or audio plays, for files where it wasn't chosen in the player. */
+export type QuizPlayback = 'off' | 'end' | 'checkpoints';
+const PLAYBACK_KEY = 'quizPlayback';
+/** Off unless turned on (User: press a video and just watch); the `defaults.playback` of a quiz file is not used. */
+export function loadQuizPlayback(): QuizPlayback {
+  const v = localStorage.getItem(PLAYBACK_KEY);
+  return v === 'end' || v === 'checkpoints' ? v : 'off';
+}
+export function saveQuizPlayback(v: QuizPlayback) {
+  localStorage.setItem(PLAYBACK_KEY, v);
+  changed();
+}
+
 const SHORTS_KEY = 'shortsSettings';
 const TIMING_KEY = 'quizTiming';
 

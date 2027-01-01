@@ -1,5 +1,6 @@
 /** Quiz cache, Leitner progress and per-quiz settings in IndexedDB. */
 import { idbDelete, idbGet, idbGetAll, idbPut, kvGet, kvSet } from '../idb';
+import { loadQuizPlayback } from '../settings';
 import { parseQuiz } from './parse';
 import { newProgress, progressKey, review } from './srs';
 import type { Grade, ItemProgress, Quiz, QuizSettings } from './types';
@@ -71,9 +72,10 @@ export async function recordAnswer(quizId: string, itemId: string, grade: Grade,
 
 const settingsKey = (id: string) => `quiz.settings.${id}`;
 
+/** What was chosen for this file in the player; else the app's setting (Ajustes: questions off by default). */
 export async function getSettings(quiz: Quiz): Promise<QuizSettings> {
   const s = await kvGet<QuizSettings>(settingsKey(quiz.id)).catch(() => undefined);
-  return s ?? quiz.defaults;
+  return s ?? { ...quiz.defaults, playback: loadQuizPlayback() };
 }
 
 export const saveSettings = (quizId: string, s: QuizSettings) => kvSet(settingsKey(quizId), s).catch(() => undefined);

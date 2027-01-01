@@ -1,15 +1,17 @@
 /**
  * Settings tab: which kept packs go into Shorts and with what priority, round size and quiz frequency,
- * and when checkpoint questions are asked during playback. Stored in localStorage (lib/settings.ts).
+ * whether questions come up during playback, and when checkpoint questions are asked. Stored in localStorage (lib/settings.ts).
  */
 import { useEffect, useState } from 'react';
 import { importedToMedia, isDocItem, listImported } from '../lib/importStore';
 import { vttToChapters } from '../lib/chapters';
 import { packOfFolder } from '../lib/packTime';
 import {
+  loadQuizPlayback,
   loadQuizTiming,
   loadShortsSettings,
   PRIORITY_LABEL,
+  saveQuizPlayback,
   saveQuizTiming,
   saveShortsSettings,
   SHORTS_DEFAULTS,
@@ -17,6 +19,7 @@ import {
   type ShortsCaptions,
   TIMING_DEFAULTS,
   type Priority,
+  type QuizPlayback,
 } from '../lib/settings';
 import { Icon } from './Icons';
 import { StudyMixEditor } from './StudyMixEditor';
@@ -42,6 +45,7 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
   const [packs, setPacks] = useState<PackInfo[] | null>(null);
   const [shorts, setShorts] = useState(loadShortsSettings);
   const [timing, setTiming] = useState(loadQuizTiming);
+  const [playback, setPlayback] = useState(loadQuizPlayback);
   const [mix, setMix] = useState(loadMix);
   // Study can change it too
   useEffect(() => {
@@ -293,9 +297,30 @@ export function Settings({ visible, onHelp, onVRSettings }: Props) {
       </section>
 
       <section>
-        <h2>Preguntas en los puntos de control</h2>
+        <h2>Preguntas durante la reproducción</h2>
         <p className="muted small">
-          Con «En los puntos de control» (botón de test en el reproductor), cada pregunta sale poco después de que se mencione el tema. Si sale antes de que
+          Por defecto los vídeos y audios se reproducen sin preguntas. Lo que elijas aquí vale para todos; con el botón de test del reproductor puedes
+          cambiarlo en uno concreto.
+        </p>
+        <div className="settings-row">
+          <label htmlFor="set-playback">Cuándo preguntar</label>
+          <select
+            id="set-playback"
+            className="sort-select"
+            value={playback}
+            onChange={(e) => {
+              setPlayback(e.target.value as QuizPlayback);
+              saveQuizPlayback(e.target.value as QuizPlayback);
+            }}
+          >
+            <option value="off">No preguntar</option>
+            <option value="end">Al final de cada capítulo</option>
+            <option value="checkpoints">En los puntos de control</option>
+          </select>
+        </div>
+        <h3>Puntos de control</h3>
+        <p className="muted small">
+          Con «En los puntos de control», cada pregunta sale poco después de que se mencione el tema. Si sale antes de que
           se explique, retrásala aquí.
         </p>
         <div className="settings-row">

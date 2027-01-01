@@ -300,6 +300,56 @@ kbd {
   cursor: none;
 }
 
+/* Phone / tablet: big −5 s, play / pause, +5 s over the picture, shown and hidden with the controls. */
+.centre-controls {
+  display: none;
+}
+@media (pointer: coarse) {
+  .centre-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(28px, 12vw, 96px);
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .centre-controls button {
+    pointer-events: auto;
+    touch-action: manipulation;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+  }
+  .centre-controls button:active {
+    background: rgba(70, 70, 70, 0.75);
+  }
+  .centre-controls .centre-play {
+    width: 74px;
+    height: 74px;
+  }
+  .centre-controls svg {
+    width: 36px;
+    height: 36px;
+    fill: currentColor;
+  }
+  .centre-controls .centre-play svg {
+    width: 46px;
+    height: 46px;
+  }
+  .chrome-hidden .centre-controls,
+  .chrome-hidden .centre-controls button {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* Video captions, drawn by the app: centred on the picture, near its bottom edge (like a movie). */
 .video-caption {
   position: absolute;
@@ -2090,6 +2140,9 @@ details.pack > summary {
 .settings-row > label {
   flex: 0 0 auto;
   min-width: 140px;
+}
+.settings-row select {
+  min-width: 0;
 }
 .settings-row input[type='range'] {
   flex: 1;

@@ -23,8 +23,9 @@ export function Help({ onClose }: { onClose: () => void }) {
         <ul>
           <li>
             <b>Inicio:</b> «Seguir viendo» y tus packs como carpetas. Arriba eliges <b>Guardado en la app</b> o <b>En línea</b>, y con los
-            botones <b>Todo · Vídeos · Audio · Documentos</b> ves solo un tipo de archivo. Los packs guardados se pueden ordenar de la A a la
-            Z, por añadidos recientemente o por el tiempo que les has dedicado (se cuenta mientras suena el reproductor o un short).
+            botones <b>Todo · Vídeos · Audio · Documentos</b> ves solo un tipo de archivo. Los packs, guardados y en línea, se pueden ordenar
+            de la A a la Z, por añadidos recientemente o por el tiempo que les has dedicado (se cuenta mientras suena el reproductor o un
+            short). En «En línea», el botón <b>Guardados</b> deja solo los packs que ya tienes en la app.
           </li>
           <li>
             <b>Shorts:</b> fragmentos de 30–60 s de los vídeos de tus packs guardados, cortados al final de una frase y sin mezclar
@@ -92,8 +93,8 @@ export function Help({ onClose }: { onClose: () => void }) {
         <h2>Tests y Estudiar</h2>
         <ul>
           <li>
-            <b>Durante la reproducción:</b> el botón del test, arriba en el reproductor, decide cuándo salen las preguntas: No, al final de
-            cada capítulo o en los puntos de control justo después de que la narración explique algo. «Hay que responder» quita el botón
+            <b>Durante la reproducción</b> no salen preguntas, salvo que las actives: para todos los vídeos en Ajustes → «Preguntas durante la
+            reproducción», o solo para uno con el botón del test, arriba en el reproductor. Pueden salir al final de cada capítulo o en los puntos de control justo después de que la narración explique algo. «Hay que responder» quita el botón
             Saltar. Una respuesta incorrecta ofrece «Volver a la explicación».
           </li>
           <li>
@@ -183,8 +184,9 @@ export function Help({ onClose }: { onClose: () => void }) {
           </tbody>
         </table>
         <p className="muted small">
-          En el iPhone: toca dos veces el tercio izquierdo o derecho de un vídeo para saltar 10 s. Pellizca un vídeo para acercarlo
-          (arrastra con un dedo para moverte, pellizca hacia dentro o toca «Ajustar» para volver). En PC: Ctrl + rueda del ratón hace zoom.
+          En el móvil: toca el vídeo para ver los botones grandes de atrás 5 s, pausa y adelante 5 s, y toca dos veces el tercio izquierdo
+          o derecho de un vídeo para saltar 10 s. Pellizca un vídeo para acercarlo (arrastra con un dedo para moverte, pellizca hacia
+          dentro o toca «Ajustar» para volver). En PC: Ctrl + rueda del ratón hace zoom.
         </p>
       </section>
 

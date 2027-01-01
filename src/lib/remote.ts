@@ -191,6 +191,38 @@ export async function listPacks(cfg: RemoteConfig): Promise<RemotePack[]> {
   return packsFromTree(tree.tree);
 }
 
+/** The date in GitHub's answer to "last commit that touched this path"; 0 when there is none. */
+export function packDateOf(commits: unknown): number {
+  const d = Array.isArray(commits) ? (commits[0] as { commit?: { committer?: { date?: string } } } | undefined)?.commit?.committer?.date : undefined;
+  return d ? Date.parse(d) || 0 : 0;
+}
+
+const KEY_DATES = 'remotePackDates';
+/**
+ * When each pack was added or last changed in the repo (pack path → ms). The file list has no dates, so each pack
+ * costs one small request; the answer is kept on the device until the pack's content changes.
+ */
+export async function loadPackDates(cfg: RemoteConfig, packs: RemotePack[]): Promise<Record<string, number>> {
+  const saved = (await kvGet<Record<string, { version: string; at: number }>>(KEY_DATES).catch(() => undefined)) ?? {};
+  const key = (p: RemotePack) => `${cfg.repo}|${p.path}`;
+  const todo = packs.filter((p) => saved[key(p)]?.version !== p.version);
+  const next = async (): Promise<void> => {
+    const p = todo.shift();
+    if (!p) return;
+    const path = p.kind === 'zip' ? (p.parts[0]?.path ?? p.path) : p.path;
+    const at = packDateOf(await (await api(cfg, `/repos/${cfg.repo}/commits?per_page=1&path=${encodeURIComponent(path)}`)).json());
+    if (at) saved[key(p)] = { version: p.version, at };
+    return next();
+  };
+  const fresh = todo.length > 0;
+  try {
+    await Promise.all([next(), next(), next(), next(), next(), next()]);
+  } finally {
+    if (fresh) await kvSet(KEY_DATES, saved).catch(() => undefined);
+  }
+  return Object.fromEntries(packs.map((p) => [p.path, saved[key(p)]?.at ?? 0]));
+}
+
 interface Sink {
   write(chunk: Uint8Array<ArrayBuffer>): Promise<void>;
   finish(): Promise<Blob>;

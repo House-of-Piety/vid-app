@@ -27,7 +27,8 @@ import { displayTitle } from '../lib/cover';
 import { Icon } from './Icons';
 import { CancelButton, OnlinePacks, QueuedButton, matchesQuery } from './OnlinePacks';
 import { PackView, PlayAllButton, passesFilter, sidecarList, type FileType, type PackRow, type TypeFilter } from './PackView';
-import { loadPackTimes } from '../lib/packTime';
+import { loadPackTimes, spent } from '../lib/packTime';
+import { sortPacks, type PackSort } from '../lib/packSort';
 import { cacheQuiz, deleteCachedQuiz, listCachedQuizzes, loadCachedQuiz, type CachedQuiz } from '../lib/quiz/store';
 import { parseQuiz } from '../lib/quiz/parse';
 import type { Playlist } from '../lib/playlist';
@@ -51,8 +52,7 @@ interface Props {
 }
 
 type Sub = 'kept' | 'online';
-type Sort = 'az' | 'recent' | 'most' | 'least';
-const SORT_LABEL: Record<Sort, string> = { az: 'A–Z', recent: 'Añadidos recientemente', most: 'Más tiempo dedicado', least: 'Menos tiempo dedicado' };
+const SORT_LABEL: Record<PackSort, string> = { az: 'A–Z', recent: 'Añadidos recientemente', most: 'Más tiempo dedicado', least: 'Menos tiempo dedicado' };
 const FILTERS: { f: TypeFilter; label: string }[] = [
   { f: 'all', label: 'Todo' },
   { f: 'video', label: 'Vídeos' },
@@ -66,12 +66,6 @@ const stored = <T extends string>(key: string, ok: readonly T[], def: T): T => {
   const v = localStorage.getItem(key) as T | null;
   return v && ok.includes(v) ? v : def;
 };
-/** "2 h 05 min" / "14 min" dedicados. */
-const spent = (sec: number) => {
-  const m = Math.round(sec / 60);
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
-};
-
 const BACKEND_LABEL: Record<Backend, string> = {
   opfs: 'archivos privados de la app (OPFS)',
   'opfs-worker': 'archivos privados de la app (OPFS, worker)',
@@ -137,13 +131,16 @@ export function Home({ visible, onOpen, onPlayAll, onOpenDoc, onHelp, onVRSettin
   const [cleaning, setCleaning] = useState(false);
   const [sub, setSubState] = useState<Sub>(() => stored('homeSub', ['kept', 'online'] as const, 'kept'));
   const [filter, setFilterState] = useState<TypeFilter>(() => stored('homeFilter', ['all', 'video', 'audio', 'docs'] as const, 'all'));
-  const [sort, setSortState] = useState<Sort>(() => stored('homeSort', ['az', 'recent', 'most', 'least'] as const, 'az'));
+  const [sort, setSortState] = useState<PackSort>(() => stored('homeSort', ['az', 'recent', 'most', 'least'] as const, 'az'));
+  /** En línea: only the packs that are (also) saved in the app. Separate from the type filter. */
+  const [onlySaved, setOnlySavedState] = useState(() => localStorage.getItem('homeOnlySaved') === '1');
+  const setOnlySaved = (v: boolean) => (localStorage.setItem('homeOnlySaved', v ? '1' : '0'), setOnlySavedState(v));
   const [query, setQuery] = useState('');
   const [packTimes, setPackTimes] = useState<Record<string, number>>({});
   const [allContinue, setAllContinue] = useState(false);
   const setSub = (v: Sub) => (localStorage.setItem('homeSub', v), setSubState(v));
   const setFilter = (v: TypeFilter) => (localStorage.setItem('homeFilter', v), setFilterState(v));
-  const setSort = (v: Sort) => (localStorage.setItem('homeSort', v), setSortState(v));
+  const setSort = (v: PackSort) => (localStorage.setItem('homeSort', v), setSortState(v));
   const [backend, setBackend] = useState<Backend | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<ResumeState | null>(null);
@@ -478,20 +475,13 @@ export function Home({ visible, onOpen, onPlayAll, onOpenDoc, onHelp, onVRSettin
 
   /** Kept packs in the chosen order; on Search only those matching the query. */
   const shownKept = useMemo(() => {
-    const latest = (p: { items: ImportedItem[] }) => Math.max(...p.items.map((i) => i.addedAt));
-    const az = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { numeric: true });
-    const t = (p: { title: string }) => packTimes[p.title] ?? 0;
-    let list = [...keptPacks];
+    let list = keptPacks;
     if (tab === 'search') list = list.filter((p) => matchesQuery([p.title, ...p.items.map((i) => i.name)].join(' '), query));
-    return list.sort((a, b) =>
-      tab !== 'home' || sort === 'az'
-        ? az(a, b)
-        : sort === 'recent'
-          ? latest(b) - latest(a) || az(a, b)
-          : sort === 'most'
-            ? t(b) - t(a) || az(a, b)
-            : t(a) - t(b) || az(a, b),
-    );
+    return sortPacks(list, tab === 'home' ? sort : 'az', (p) => ({
+      title: p.title,
+      added: Math.max(...p.items.map((i) => i.addedAt)),
+      time: packTimes[p.title] ?? 0,
+    }));
   }, [keptPacks, packTimes, sort, tab, query]);
 
   /** Quizzes made for one of these media files. */
@@ -829,15 +819,23 @@ export function Home({ visible, onOpen, onPlayAll, onOpenDoc, onHelp, onVRSettin
                 e.target.value = '';
               }}
             />
-            {sub === 'kept' && (
-              <select className="sort-select" aria-label="Ordenar packs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
-                  <option key={k} value={k}>
-                    {SORT_LABEL[k]}
-                  </option>
-                ))}
-              </select>
+            {sub === 'online' && (
+              <button
+                className={`chip ${onlySaved ? 'on' : ''}`}
+                aria-pressed={onlySaved}
+                onClick={() => setOnlySaved(!onlySaved)}
+                title="Ver solo los packs en línea que ya tienes guardados en la app"
+              >
+                Guardados
+              </button>
             )}
+            <select className="sort-select" aria-label="Ordenar packs" value={sort} onChange={(e) => setSort(e.target.value as PackSort)}>
+              {(Object.keys(SORT_LABEL) as PackSort[]).map((k) => (
+                <option key={k} value={k}>
+                  {SORT_LABEL[k]}
+                </option>
+              ))}
+            </select>
           </div>
           {sub === 'kept' &&
             [...(jobs.running?.key.startsWith('addzip:') ? [jobs.running.key] : []), ...jobs.queued.filter((q) => q.key.startsWith('addzip:')).map((q) => q.key)].map((key) => {
@@ -881,6 +879,9 @@ export function Home({ visible, onOpen, onPlayAll, onOpenDoc, onHelp, onVRSettin
       <OnlinePacks
         filter={tab === 'home' ? filter : 'all'}
         query={tab === 'search' ? query : ''}
+        sort={tab === 'home' ? sort : 'az'}
+        packTimes={packTimes}
+        onlySaved={tab === 'home' && onlySaved}
         bare={tab === 'home'}
         visible={visible}
         keepZip={keepZip}

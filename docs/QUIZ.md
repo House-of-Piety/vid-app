@@ -34,7 +34,7 @@ Materiales - Tema 1.quiz.json
 | `title`, `lang` | display title; `es` / `en` |
 | `media` | `{ name, duration }` of the media it was made for — only used to warn "this quiz was made for a different version" when duration differs by > 2 s |
 | `chapters` | snapshot `[{ index, title, start }]` from `.chapters.vtt` (index is 1-based = VTT cue number) |
-| `defaults` | `{ playback: "off"\|"end"\|"checkpoints", mustAnswer: bool }` — the starting toggle values; User can change them per file |
+| `defaults` | `{ playback: "off"\|"end"\|"checkpoints", mustAnswer: bool }` — the starting toggle values; User can change them per file. Since 2027-01-01 the app ignores `playback` (off unless turned on in Ajustes or the player) |
 | `items[]` | see below |
 
 Every item has: `id` (stable string, e.g. `c2-mc-1`), `type`, `chapter` (index), `source: { start, end }` = seconds of the narration that teaches it (from `.captions.vtt`, used for "Rewind to explanation"), optional `checkpoint` = second at which it is asked in Checkpoints mode (only items with a `checkpoint` are asked then; a file where no item has one asks them all at `source.end`), optional `tags`.
@@ -212,6 +212,8 @@ iPhone 13 Pro (390 × 844 CSS px): 4 columns ≈ 90 px wide, rows 64 px, pad ≈
 ---
 
 ## 5. During playback
+
+**Off by default since 2027-01-01** (User: "I want tests turned off by default so I can quickly just press on a video"): the file's `defaults.playback` is ignored; Ajustes → «Preguntas durante la reproducción» sets it for every file (localStorage `quizPlayback`), and the player's toggle still overrides it for one file.
 
 Per-file toggles in the player's ⋯ menu: **Quiz: Off / End of chapter / Checkpoints** and **Must answer / Can skip**. Defaults from `defaults` in the file.
 

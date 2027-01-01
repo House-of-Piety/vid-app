@@ -1,5 +1,5 @@
 import { durationOf, fmtDuration, totalsLine, useDurations } from '../lib/durations';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   baseOf,
   docsFrom,
@@ -27,6 +27,7 @@ import {
   listPacks,
   loadDownloaded,
   loadKeptVersions,
+  loadPackDates,
   loadRemoteConfig,
   markDownloaded,
   markKeptVersions,
@@ -39,6 +40,8 @@ import {
 } from '../lib/remote';
 import { cacheQuiz } from '../lib/quiz/store';
 import { saveFile } from '../lib/zipMedia';
+import { sortPacks, type PackSort } from '../lib/packSort';
+import { spent } from '../lib/packTime';
 import { cancelJob, enqueueJob, isCancelled, jobOf, jobsBusy, useJobs, type JobsState } from '../lib/jobs';
 import type { Quiz } from '../lib/quiz/types';
 import { Icon } from './Icons';
@@ -62,6 +65,11 @@ interface Props {
   filter?: TypeFilter;
   /** Search: only packs whose name or files contain all these words. */
   query?: string;
+  /** Home's order, and the time spent per pack (by name) it may use. */
+  sort?: PackSort;
+  packTimes?: Record<string, number>;
+  /** Only packs with something saved in the app. */
+  onlySaved?: boolean;
   /** Hide the section heading (Home's Online tab has its own). */
   bare?: boolean;
 }
@@ -79,6 +87,10 @@ export function matchesQuery(text: string, query: string): boolean {
     .filter(Boolean)
     .every((w) => t.includes(w));
 }
+
+const NO_TIMES: Record<string, number> = {};
+/** The name a pack has once saved in the app. */
+const keptName = (p: RemotePack) => (p.kind === 'zip' ? p.name.replace(/\.zip$/i, '') : p.name);
 
 type Busy = { key: string; label: string; p: number };
 
@@ -108,6 +120,9 @@ export function OnlinePacks({
   onMessage,
   filter = 'all',
   query = '',
+  sort = 'az',
+  packTimes = NO_TIMES,
+  onlySaved = false,
   bare,
 }: Props) {
   const [cfg, setCfg] = useState<RemoteConfig | null | undefined>(undefined);
@@ -195,15 +210,38 @@ export function OnlinePacks({
     });
   }
 
-  const byFolder = useMemo(() => {
-    const m = new Map<string, RemotePack[]>();
+  // «Añadidos recientemente»: the dates are asked for the first time they are needed (until then, A–Z).
+  const [dates, setDates] = useState<Record<string, number> | null>(null);
+  const [datesFailed, setDatesFailed] = useState(false);
+  const needDates = sort === 'recent' && visible;
+  useEffect(() => {
+    if (!needDates || !cfg || !packs) return;
+    let cancelled = false;
+    setDatesFailed(false);
+    loadPackDates(cfg, packs)
+      .then((d) => !cancelled && setDates(d))
+      .catch(() => !cancelled && setDatesFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [needDates, cfg, packs]);
+
+  const keptNames = useMemo(() => new Set(kept.map((k) => sourceOf(k.folder).pack)), [kept]);
+  const shown = useMemo(() => {
     const q = query.trim();
-    for (const p of packs ?? []) {
-      if (q && !matchesQuery([p.name, p.folder, ...(p.files ?? []).map((f) => f.name)].join(' '), q)) continue;
-      m.set(p.folder, [...(m.get(p.folder) ?? []), p]);
-    }
-    return [...m.entries()];
-  }, [packs, query]);
+    const list = (packs ?? []).filter(
+      (p) =>
+        (!onlySaved || keptNames.has(keptName(p))) &&
+        (!q || matchesQuery([p.name, p.folder, ...(p.files ?? []).map((f) => f.name)].join(' '), q)),
+    );
+    return sortPacks(list, sort === 'recent' && !dates ? 'az' : sort, (p) => ({
+      title: `${p.folder}/${p.name}`,
+      added: dates?.[p.path] ?? 0,
+      time: packTimes[keptName(p)] ?? 0,
+    }));
+  }, [packs, query, onlySaved, keptNames, sort, dates, packTimes]);
+  const byTime = sort === 'most' || sort === 'least';
+  const timeNote = (p: RemotePack) => (byTime ? `${spent(packTimes[keptName(p)] ?? 0)} dedicados` : '');
 
   if (cfg === undefined) return null;
 
@@ -271,52 +309,61 @@ export function OnlinePacks({
       {error && <p className="remote-error small">{error}</p>}
 
       {cfg && packs && packs.length === 0 && <p className="muted small">Todavía no hay packs en {cfg.repo}.</p>}
-      {cfg && packs && packs.length > 0 && byFolder.length === 0 && query.trim() && (
+      {cfg && packs && packs.length > 0 && shown.length === 0 && query.trim() && (
         <p className="muted small">Ningún pack en línea coincide con «{query.trim()}».</p>
+      )}
+      {cfg && packs && packs.length > 0 && onlySaved && shown.length === 0 && (
+        <p className="muted small">No tienes guardado en la app ningún pack de este repo.</p>
+      )}
+      {cfg && packs && sort === 'recent' && !dates && (
+        <p className="muted small" role="status">
+          {datesFailed ? 'No se pudieron consultar las fechas de los packs: se muestran de la A a la Z.' : 'Consultando las fechas de los packs…'}
+        </p>
       )}
       {cfg && !packs && !loading && !error && <p className="muted small">Conectado a {cfg.repo}. Toca Actualizar para ver los packs.</p>}
 
       {cfg &&
-        byFolder.map(([folder, list]) => (
-          <div key={folder} className="pack-group">
-            {folder && (
-              <h3 className="pack-group-title">
-                <Icon name="cloud" size={16} /> {folder}
-              </h3>
-            )}
-            {list.map((p) =>
-              p.kind === 'folder' ? (
-                <FolderPack
-                  key={p.path}
-                  cfg={cfg}
-                  pack={p}
-                  kept={kept}
-                  versions={versions}
-                  jobs={jobs}
-                  keepPack={keepPack}
-                  onKeptVersions={async (files) => {
-                    await markKeptVersions(cfg, files);
-                    setVersions(await loadKeptVersions());
-                  }}
-                  onOpen={onOpen}
-                  onPlayAll={onPlayAll}
-                  onOpenDoc={onOpenDoc}
-                  onStudy={onStudy}
-                  onQuizzesChanged={onQuizzesChanged}
-                  onMessage={onMessage}
-                  filter={filter}
-                />
-              ) : filter === 'all' ? (
-                <ZipPack key={p.path} pack={p} got={done[p.path]} jobs={jobs} onGet={() => getZip(p)} />
-              ) : null,
-            )}
-          </div>
-        ))}
+        shown.flatMap((p, i): ReactNode[] => {
+          // A heading each time the folder changes, so any order still says which subject a pack is from.
+          const head = (i ? p.folder !== shown[i - 1].folder : p.folder !== '') && (
+            <h3 key={`h:${p.path}`} className="pack-group-title">
+              <Icon name="cloud" size={16} /> {p.folder || 'Otros packs'}
+            </h3>
+          );
+          return [
+            head,
+            p.kind === 'folder' ? (
+              <FolderPack
+                key={p.path}
+                cfg={cfg}
+                pack={p}
+                kept={kept}
+                versions={versions}
+                jobs={jobs}
+                keepPack={keepPack}
+                onKeptVersions={async (files) => {
+                  await markKeptVersions(cfg, files);
+                  setVersions(await loadKeptVersions());
+                }}
+                onOpen={onOpen}
+                onPlayAll={onPlayAll}
+                onOpenDoc={onOpenDoc}
+                onStudy={onStudy}
+                onQuizzesChanged={onQuizzesChanged}
+                onMessage={onMessage}
+                filter={filter}
+                note={timeNote(p)}
+              />
+            ) : filter === 'all' ? (
+              <ZipPack key={p.path} pack={p} got={done[p.path]} jobs={jobs} onGet={() => getZip(p)} note={timeNote(p)} />
+            ) : null,
+          ];
+        })}
     </section>
   );
 }
 
-function ZipPack({ pack, got, jobs, onGet }: { pack: RemotePack; got?: string; jobs: JobsState; onGet: () => void }) {
+function ZipPack({ pack, got, jobs, onGet, note }: { pack: RemotePack; got?: string; jobs: JobsState; onGet: () => void; note?: string }) {
   const job = jobOf(jobs, pack.path);
   const b = job.running;
   return (
@@ -330,6 +377,7 @@ function ZipPack({ pack, got, jobs, onGet }: { pack: RemotePack; got?: string; j
             Pack ZIP · {formatBytes(pack.size)}
             {pack.parts.length > 1 ? ` · ${pack.parts.length} partes` : ''}
             {got ? (got === pack.version ? ' · descargado' : ' · actualizado desde que lo descargaste') : ' · descárgalo para ver qué contiene'}
+            {note ? ` · ${note}` : ''}
           </span>
           {b && (
             <span className="progress">
@@ -365,6 +413,8 @@ interface FolderProps {
   onQuizzesChanged: Props['onQuizzesChanged'];
   onMessage: Props['onMessage'];
   filter: TypeFilter;
+  /** Extra text for the second line (time spent). */
+  note?: string;
 }
 
 /** A folder pack: every file listed by type without downloading; open one online, keep all, update changed files. */
@@ -383,6 +433,7 @@ function FolderPack({
   onQuizzesChanged,
   onMessage,
   filter,
+  note,
 }: FolderProps) {
   const named = useMemo(() => remoteNamedFiles(cfg, pack), [cfg, pack]);
   const fileOf = useMemo(() => new Map(named.map((n, i) => [n, pack.files[i]])), [named, pack]);
@@ -732,7 +783,7 @@ function FolderPack({
     <PackView
       title={pack.name}
       icon="cloud"
-      sub={`${pack.files.length} archivos · ${formatBytes(pack.size)}${totals ? ` · ${totals}` : ''} · ${
+      sub={`${pack.files.length} archivos · ${formatBytes(pack.size)}${totals ? ` · ${totals}` : ''}${note ? ` · ${note}` : ''} · ${
         changed.length
           ? `${changed.length} actualizaci${changed.length === 1 ? 'ón' : 'ones'}`
           : keptAll

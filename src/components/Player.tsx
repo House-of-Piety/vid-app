@@ -91,6 +91,21 @@ function centreCue(c: TextTrackCue) {
   }
 }
 
+/** The round arrow with a 5 inside. */
+function Skip5({ forward }: { forward?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        transform={forward ? 'matrix(-1 0 0 1 24 0)' : undefined}
+        d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"
+      />
+      <text x="12" y="16" textAnchor="middle" fontSize="8" fontWeight="700">
+        5
+      </text>
+    </svg>
+  );
+}
+
 export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClose, onStudy }: Props) {
   // Play all: which video is on. The player (and its media element) stays; only the file changes, so iOS keeps
   // letting it play without a new tap.
@@ -599,6 +614,11 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
     },
     [seekTo, goPart],
   );
+  /** Close the speed and test menus. */
+  const closeMenus = useCallback(() => {
+    setSpeedOpen(false);
+    setQuizMenu(false);
+  }, []);
   const setSpeed = useCallback(
     (r: number) => {
       const el = mediaRef.current;
@@ -964,11 +984,11 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
     }
   }, [isVideo]);
   useEffect(() => {
-    if (!playing || panel || speedOpen) {
+    if (!playing || panel || speedOpen || quizMenu) {
       window.clearTimeout(hideTimer.current);
       setControlsVisible(true);
     } else poke();
-  }, [playing, panel, speedOpen, poke]);
+  }, [playing, panel, speedOpen, quizMenu, poke]);
 
   // ---------- keyboard ----------
   useEffect(() => {
@@ -1026,9 +1046,9 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
           if (item.getPdf) toggleReading();
           break;
         case 'Escape':
-          if (panel || speedOpen) {
+          if (panel || speedOpen || quizMenu) {
             setPanel(false);
-            setSpeedOpen(false);
+            closeMenus();
           } else if (toast) setToast(null);
           else handled = false;
           break;
@@ -1042,14 +1062,20 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [vr, ios, isVideo, panel, speedOpen, toast, item, toggleReading, togglePlay, prevChapter, nextChapter, skip, changeVolume, setSpeed, toggleFullscreen, toggleMute, poke]);
+  }, [vr, ios, isVideo, panel, speedOpen, quizMenu, closeMenus, toast, item, toggleReading, togglePlay, prevChapter, nextChapter, skip, changeVolume, setSpeed, toggleFullscreen, toggleMute, poke]);
 
   // ---------- touch: double-tap left/right third ----------
+  /** This press closed an open menu: it does nothing else (no pause, no hiding the controls). */
+  const closedMenuRef = useRef(false);
+  const onPressAnywhere = (e: React.PointerEvent<HTMLDivElement>) => {
+    closedMenuRef.current = (speedOpen || quizMenu) && !(e.target as HTMLElement).closest('.speed-wrap, .quiz-menu-wrap');
+    if (closedMenuRef.current) closeMenus();
+  };
   const lastTap = useRef<{ t: number; zone: number }>({ t: 0, zone: -1 });
   const singleTapTimer = useRef<number>(0);
   const [tapFlash, setTapFlash] = useState<{ zone: number; n: number } | null>(null);
   const handleStageTap = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, .seek')) return;
+    if ((e.target as HTMLElement).closest('button, .seek') || closedMenuRef.current) return;
     const r = e.currentTarget.getBoundingClientRect();
     const zone = Math.min(2, Math.floor(((e.clientX - r.left) / r.width) * 3));
     const now = performance.now();
@@ -1246,6 +1272,7 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
       className={`player ${isVideo ? 'is-video' : 'is-audio'} ${hidden ? 'chrome-hidden' : ''} ${readOpen ? 'reading' : ''}`}
       style={readOpen ? ({ '--read-w': `${split.w * 100}vw`, '--read-h': `${split.h * 100}dvh` } as React.CSSProperties) : undefined}
       onPointerMove={(e) => e.pointerType === 'mouse' && poke()}
+      onPointerDownCapture={onPressAnywhere}
     >
       <header className="player-top">
         <button className="icon-btn" onClick={onClose} aria-label="Volver a la biblioteca">
@@ -1263,7 +1290,10 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
           <div className="quiz-menu-wrap">
             <button
               className={`icon-btn ${quizSettings.playback !== 'off' ? 'on' : ''}`}
-              onClick={() => setQuizMenu((o) => !o)}
+              onClick={() => {
+                setSpeedOpen(false);
+                setQuizMenu((o) => !o);
+              }}
               aria-label="Test"
               aria-expanded={quizMenu}
               title="Test"
@@ -1459,6 +1489,19 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
             {zoom.s.toFixed(1).replace('.', ',')}× · Ajustar
           </button>
         )}
+        {isVideo && url && !error && (
+          <div className="centre-controls">
+            <button onClick={() => (skip(-5), poke())} aria-label="Atrás 5 segundos">
+              <Skip5 />
+            </button>
+            <button className="centre-play" onClick={() => (togglePlay(), poke())} aria-label={playing ? 'Pausa' : 'Reproducir'}>
+              <Icon name={playing ? 'pause' : 'play'} />
+            </button>
+            <button onClick={() => (skip(5), poke())} aria-label="Adelante 5 segundos">
+              <Skip5 forward />
+            </button>
+          </div>
+        )}
         {tapFlash && (
           <div key={tapFlash.n} className={`tap-flash ${tapFlash.zone === 0 ? 'left' : 'right'}`} aria-hidden="true">
             {tapFlash.zone === 0 ? '−10 s' : '+10 s'}
@@ -1595,7 +1638,10 @@ export function Player({ item: firstItem, startAt: firstStartAt, playlist, onClo
             <div className="speed-wrap">
               <button
                 className={`speed-btn ${rate !== 1 ? 'on' : ''}`}
-                onClick={() => setSpeedOpen((o) => !o)}
+                onClick={() => {
+                  setQuizMenu(false);
+                  setSpeedOpen((o) => !o);
+                }}
                 aria-label={`Velocidad ${rate.toFixed(1).replace('.', ',')}×`}
                 aria-expanded={speedOpen}
                 title="Velocidad ([ ] =)"
